@@ -178,8 +178,8 @@ const views = {
                     </button>
                   </div>
                 </td>
-                <td><div style="font-weight: 500">${cust.company || '—'}</div></td>
-                <td><div style="font-size: 0.9rem; color: var(--text-muted)">${cust.location || '—'}</div></td>
+                <td><div style="font-weight: 500">${cust.company || '-'}</div></td>
+                <td><div style="font-size: 0.9rem; color: var(--text-muted)">${cust.location || '-'}</div></td>
                 <td>
                   <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.4rem 0.8rem; font-size: 0.75rem" onclick="window.switchView('customers')">
                     Manage
@@ -241,11 +241,11 @@ const views = {
                     </button>
                   </div>
                 </td>
-                <td><div style="font-weight: 500">${cust.company || '—'}</div></td>
-                <td><div style="font-size: 0.9rem">${cust.location || '—'}</div></td>
+                <td><div style="font-weight: 500">${cust.company || '-'}</div></td>
+                <td><div style="font-size: 0.9rem">${cust.location || '-'}</div></td>
                 <td>
                   <div style="display: flex; align-items: center; gap: 0.5rem">
-                    <div style="font-size: 0.9rem">${cust.phone || '—'}</div>
+                    <div style="font-size: 0.9rem">${cust.phone || '-'}</div>
                   </div>
                 </td>
                 <td>
@@ -417,10 +417,14 @@ const views = {
       </div>
 
       <div class="section-card">
-        <div class="section-header">
+        <div class="section-header report-table-header">
+          <div>
+            <h2 style="margin-bottom: 0.25rem">Customer Reports</h2>
+            <p style="color: var(--text-muted); font-size: 0.875rem">Search reports by title, notes, troubleshooting, writer, or customer details.</p>
+          </div>
           <div style="position: relative;">
             <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
-            <input type="text" id="report-search" placeholder="Search reports..." value="${escapeHTML(query)}" style="padding-left: 40px; width: 320px;">
+            <input type="text" id="report-search" placeholder="Search reports or customers..." value="${escapeHTML(query)}" style="padding-left: 40px; width: 320px;">
           </div>
         </div>
 
@@ -430,31 +434,43 @@ const views = {
               <th>Report</th>
               <th>Customer</th>
               <th>Written By</th>
+              <th>Troubleshooting</th>
               <th>Images</th>
               <th style="text-align: right">Actions</th>
             </tr>
           </thead>
           <tbody>
-            ${filtered.length === 0 ? `<tr><td colspan="5" style="text-align: center; padding: 4rem; color: var(--text-muted)">No reports found.</td></tr>` :
+            ${filtered.length === 0 ? `<tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No reports found.</td></tr>` :
               filtered.map((report) => {
-                const customer = report.customer || customers.find(c => c.id === report.customer_id) || {};
+                const customer = report.customer || customers.find(c => String(c.id) === String(report.customer_id)) || {};
                 const images = report.images || [];
                 return `
                 <tr>
                   <td>
                     <div style="font-weight: 600; margin-bottom: 0.35rem">${escapeHTML(report.title)}</div>
-                    <div style="font-size: 0.78rem; color: var(--text-muted)">${formatDateTime(report.created_at)}</div>
+                    <div class="report-description">${escapeHTML(report.description || '')}</div>
+                    <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.5rem">${formatDateTime(report.created_at)}</div>
                   </td>
                   <td>
-                    <div style="font-weight: 500">${escapeHTML(customer.name || 'Unknown')}</div>
-                    <div style="font-size: 0.85rem; color: var(--text-muted)">${escapeHTML(customer.company || '')}</div>
+                    <div class="customer-info">
+                      <div class="customer-avatar">${escapeHTML((customer.name || '?')[0])}</div>
+                      <div>
+                        <div style="font-weight: 600">${escapeHTML(customer.name || 'Unknown customer')}</div>
+                        <div style="font-size: 0.85rem; color: var(--text-muted)">${escapeHTML(customer.company || customer.email || `ID ${report.customer_id}`)}</div>
+                      </div>
+                    </div>
                   </td>
                   <td><div style="font-size: 0.9rem">${escapeHTML(report.written_by)}</div></td>
+                  <td><div class="report-description">${escapeHTML(report.troubleshooting || '')}</div></td>
                   <td>
-                    ${images.length === 0 ? '—' : `
-                      <div style="display: flex; gap: 0.25rem">
-                        ${images.slice(0, 3).map(img => `<img src="${API_URL}/reports/${report.id}/images/${img.id}" style="width: 30px; height: 30px; border-radius: 4px; object-fit: cover">`).join('')}
-                        ${images.length > 3 ? `<span style="font-size: 0.75rem; align-self: center">+${images.length - 3}</span>` : ''}
+                    ${images.length === 0 ? `<span style="color: var(--text-muted); font-size: 0.85rem">No images</span>` : `
+                      <div class="report-image-strip">
+                        ${images.slice(0, 4).map(img => `
+                          <button class="report-image-btn" onclick="window.openReportImage(${report.id}, ${img.id})" title="${escapeHTML(img.filename || 'Open image')}">
+                            <img src="${API_URL}/reports/${report.id}/images/${img.id}" alt="${escapeHTML(img.filename || 'Report image')}">
+                          </button>
+                        `).join('')}
+                        ${images.length > 4 ? `<span class="report-image-count">+${images.length - 4}</span>` : ''}
                       </div>
                     `}
                   </td>
@@ -569,50 +585,183 @@ window.deleteCustomer = async (id) => {
   }
 };
 
-window.openReportModal = () => {
-  const modal = document.getElementById('report-modal-overlay');
-  const form = document.getElementById('report-form');
-  form.reset();
-  document.getElementById('report-written-by').value = getCurrentAgent();
-  modal.style.display = 'flex';
-};
-
 document.getElementById('close-modal').onclick = () => modal.style.display = 'none';
 document.getElementById('close-bug-modal').onclick = () => document.getElementById('bug-modal-overlay').style.display = 'none';
 document.getElementById('close-report-modal').onclick = () => document.getElementById('report-modal-overlay').style.display = 'none';
 
-window.handleReportCustomerSearch = () => {
-  const query = document.getElementById('report-customer-search').value.trim();
-  const matches = customers.filter(c => customerMatchesQuery(c, query)).slice(0, 5);
+const resetReportForm = () => {
+  const form = document.getElementById('report-form');
+  form.reset();
+  delete form.dataset.customerId;
+  document.getElementById('report-written-by').value = getCurrentAgent();
+  document.getElementById('report-selected-customer').innerHTML = '';
+  document.getElementById('report-customer-matches').innerHTML = '';
+  document.getElementById('report-image-preview').innerHTML = '';
+  document.getElementById('report-upload-summary').innerText = 'PNG, JPG, or screenshots';
+};
+
+window.openReportModal = () => {
+  resetReportForm();
+  document.getElementById('report-modal-overlay').style.display = 'flex';
+  lucide.createIcons();
+  document.getElementById('report-customer-search').focus();
+};
+
+window.renderReportCustomerMatches = (matches) => {
   const container = document.getElementById('report-customer-matches');
-  container.innerHTML = matches.map(c => `<button type="button" class="report-customer-option" onclick="window.selectReportCustomer(${c.id})">${c.name} (${c.company || '—'})</button>`).join('');
+  const form = document.getElementById('report-form');
+
+  if (!matches.length) {
+    container.innerHTML = '<div class="report-customer-empty">No matching customers.</div>';
+    return;
+  }
+
+  container.innerHTML = matches.slice(0, 8).map(customer => `
+    <button type="button" class="report-customer-option" onclick="window.selectReportCustomer(${customer.id})">
+      <div class="customer-avatar">${escapeHTML((customer.name || '?')[0])}</div>
+      <div>
+        <div style="font-weight: 600">${escapeHTML(customer.name || 'Unknown customer')}</div>
+        <div style="font-size: 0.82rem; color: var(--text-muted)">
+          ${escapeHTML([customer.company, customer.email, customer.phone, customer.location].filter(Boolean).join(' / '))}
+        </div>
+      </div>
+    </button>
+  `).join('');
+
+  if (form.dataset.customerId) {
+    container.querySelectorAll('.report-customer-option').forEach((button) => {
+      button.classList.toggle('selected', button.getAttribute('onclick')?.includes(`(${form.dataset.customerId})`));
+    });
+  }
+};
+
+window.handleReportCustomerSearch = () => {
+  const input = document.getElementById('report-customer-search');
+  const form = document.getElementById('report-form');
+  const query = input.value.trim();
+  delete form.dataset.customerId;
+  document.getElementById('report-selected-customer').innerHTML = '';
+  clearTimeout(reportCustomerSearchTimer);
+
+  if (!query) {
+    document.getElementById('report-customer-matches').innerHTML = '';
+    return;
+  }
+
+  reportCustomerSearchTimer = setTimeout(async () => {
+    try {
+      const response = await fetch(`${API_URL}/customers/search/?q=${encodeURIComponent(query)}`);
+      if (!response.ok) throw new Error('Customer search failed');
+      const matches = await response.json();
+      matches.forEach((match) => {
+        const existingIndex = customers.findIndex(customer => String(customer.id) === String(match.id));
+        if (existingIndex >= 0) {
+          customers[existingIndex] = { ...customers[existingIndex], ...match };
+        } else {
+          customers.push(match);
+        }
+      });
+      window.renderReportCustomerMatches(matches);
+    } catch (err) {
+      window.renderReportCustomerMatches(customers.filter(customer => customerMatchesQuery(customer, query)));
+    }
+  }, 180);
 };
 
 window.selectReportCustomer = (id) => {
-  const c = customers.find(x => x.id === id);
-  document.getElementById('report-form').dataset.customerId = id;
-  document.getElementById('report-customer-search').value = c.name;
+  const customer = customers.find(c => String(c.id) === String(id));
+  if (!customer) return;
+
+  const form = document.getElementById('report-form');
+  form.dataset.customerId = id;
+  document.getElementById('report-customer-search').value = `${customer.name} ${customer.company ? `- ${customer.company}` : ''}`.trim();
+  document.getElementById('report-selected-customer').innerHTML = `
+    <div class="report-selected-customer">
+      <div class="customer-avatar">${escapeHTML((customer.name || '?')[0])}</div>
+      <div>
+        <div style="font-weight: 600">${escapeHTML(customer.name)}</div>
+        <div style="font-size: 0.82rem; color: var(--text-muted)">${escapeHTML([customer.email, customer.phone, customer.location].filter(Boolean).join(' / '))}</div>
+      </div>
+    </div>
+  `;
   document.getElementById('report-customer-matches').innerHTML = '';
 };
 
+window.previewReportImages = () => {
+  const input = document.getElementById('report-images');
+  const files = Array.from(input.files || []);
+  const summary = document.getElementById('report-upload-summary');
+  const preview = document.getElementById('report-image-preview');
+
+  summary.innerText = files.length === 0
+    ? 'PNG, JPG, or screenshots'
+    : `${files.length} image${files.length === 1 ? '' : 's'} selected`;
+
+  preview.innerHTML = files.map(file => `
+    <div class="report-file-pill">
+      <i data-lucide="image"></i>
+      <span>${escapeHTML(file.name)}</span>
+    </div>
+  `).join('');
+  lucide.createIcons();
+};
+
+window.openReportImage = (reportId, imageId) => {
+  window.open(`${API_URL}/reports/${reportId}/images/${imageId}`, '_blank');
+};
+
+window.deleteReport = async (id) => {
+  if (!confirm('Delete this report?')) return;
+
+  try {
+    const response = await fetch(`${API_URL}/reports/${id}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error(await response.text());
+    await fetchData();
+    switchView('reports');
+  } catch (err) {
+    console.error('Delete Report Error:', err);
+    alert('Could not delete the report. Check the backend route and try again.');
+  }
+};
+
 document.getElementById('report-customer-search').oninput = window.handleReportCustomerSearch;
+document.getElementById('report-images').onchange = window.previewReportImages;
 
 document.getElementById('report-form').onsubmit = async (e) => {
   e.preventDefault();
-  const cid = e.target.dataset.customerId;
-  if (!cid) return alert('Select customer');
-  const fd = new FormData();
-  fd.append('customer_id', cid);
-  fd.append('written_by', document.getElementById('report-written-by').value);
-  fd.append('title', document.getElementById('report-title').value);
-  fd.append('description', document.getElementById('report-desc').value);
-  fd.append('troubleshooting', document.getElementById('report-troubleshooting').value);
-  Array.from(document.getElementById('report-images').files).forEach(f => fd.append('images', f));
+  const form = e.target;
+  const customerId = form.dataset.customerId;
+  const submitButton = form.querySelector('button[type="submit"]');
 
-  await fetch(`${API_URL}/reports/`, { method: 'POST', body: fd });
-  await fetchData();
-  document.getElementById('report-modal-overlay').style.display = 'none';
-  switchView('reports');
+  if (!customerId) {
+    document.getElementById('report-customer-matches').innerHTML = '<div class="report-customer-empty">Select a customer from the search results first.</div>';
+    return;
+  }
+
+  const payload = new FormData();
+  payload.append('customer_id', customerId);
+  payload.append('written_by', document.getElementById('report-written-by').value.trim());
+  payload.append('title', document.getElementById('report-title').value.trim());
+  payload.append('description', document.getElementById('report-desc').value.trim());
+  payload.append('troubleshooting', document.getElementById('report-troubleshooting').value.trim());
+  Array.from(document.getElementById('report-images').files || []).forEach(file => payload.append('images', file));
+
+  try {
+    submitButton.disabled = true;
+    submitButton.innerText = 'Saving...';
+    const response = await fetch(`${API_URL}/reports/`, { method: 'POST', body: payload });
+    if (!response.ok) throw new Error(await response.text());
+
+    await fetchData();
+    document.getElementById('report-modal-overlay').style.display = 'none';
+    switchView('reports');
+  } catch (err) {
+    console.error('Save Report Error:', err);
+    alert('Could not save the report. Make sure the backend has the POST /reports/ route deployed.');
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerText = 'Save Report';
+  }
 };
 
 document.getElementById('bug-form').onsubmit = async (e) => {
