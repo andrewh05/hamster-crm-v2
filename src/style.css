@@ -26,6 +26,11 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-color: rgba(16, 185, 129, 0.75) rgba(255, 255, 255, 0.04);
+  scrollbar-width: thin;
+}
+
 body {
   font-family: 'Outfit', sans-serif;
   background-color: var(--bg-color);
@@ -33,6 +38,26 @@ body {
   overflow-x: hidden;
   min-height: 100vh;
   font-size: 16px;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.95), rgba(6, 182, 212, 0.8));
+  border: 2px solid rgba(3, 5, 10, 0.85);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #34d399, #22d3ee);
 }
 
 /* Background Gradients */
@@ -484,6 +509,10 @@ input:focus {
   max-width: 780px;
   max-height: 92vh;
   overflow-y: auto;
+  padding-right: 2rem;
+  scrollbar-gutter: stable;
+  scrollbar-color: rgba(16, 185, 129, 0.75) rgba(255, 255, 255, 0.04);
+  scrollbar-width: thin;
 }
 
 .report-stats {
@@ -594,6 +623,67 @@ input:focus {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.75rem;
+}
+
+.report-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.report-upload-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  min-height: 64px;
+  padding: 0.85rem 1rem;
+  border: 1px dashed rgba(16, 185, 129, 0.28);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.report-upload-trigger:hover {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.report-upload-trigger strong,
+.report-upload-trigger small {
+  display: block;
+}
+
+.report-upload-trigger strong {
+  margin-bottom: 0.15rem;
+  font-size: 0.92rem;
+}
+
+.report-upload-trigger small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.report-upload-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--primary);
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  flex: 0 0 auto;
+}
+
+.report-upload-icon i {
+  width: 19px;
+  height: 19px;
 }
 
 .report-file-pill {

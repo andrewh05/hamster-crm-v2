@@ -226,7 +226,7 @@
     <div class="modal-overlay" id="report-modal-overlay">
       <div class="modal report-modal">
         <h2>New Customer Report</h2>
-        <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Attach the report to a customer and store images directly in the database.</p>
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Attach notes, troubleshooting steps, and images to a customer report.</p>
 
         <form id="report-form">
           <div class="form-group">
@@ -262,7 +262,14 @@
 
           <div class="form-group">
             <label>Images</label>
-            <input type="file" id="report-images" accept="image/*" multiple style="padding-left: 1rem">
+            <input type="file" id="report-images" class="report-file-input" accept="image/*" multiple>
+            <label for="report-images" class="report-upload-trigger">
+              <span class="report-upload-icon"><i data-lucide="image-plus"></i></span>
+              <span>
+                <strong>Add Images</strong>
+                <small id="report-upload-summary">PNG, JPG, or screenshots</small>
+              </span>
+            </label>
             <div id="report-image-preview" class="report-image-preview"></div>
           </div>
 

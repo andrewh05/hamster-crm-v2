@@ -41,39 +41,42 @@ const getCurrentAgent = () => {
 };
 
 // Login Handler
-document.getElementById('login-form').onsubmit = async (e) => {
-  e.preventDefault();
-  const username = document.getElementById('login-user').value;
-  const password = document.getElementById('login-pass').value;
-  const errorEl = document.getElementById('login-error');
+const loginForm = document.getElementById('login-form');
+if (loginForm) {
+  loginForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('login-user').value;
+    const password = document.getElementById('login-pass').value;
+    const errorEl = document.getElementById('login-error');
 
-  try {
-    const res = await fetch(`${API_URL}/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password })
-    });
+    try {
+      const res = await fetch(`${API_URL}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
 
-    if (res.ok) {
-      const data = await res.json();
-      currentUser = data.user;
-      document.getElementById('login-screen').style.display = 'none';
-      
-      // Update Profile UI
-      const profileName = document.querySelector('.user-profile span');
-      if (profileName) profileName.innerText = currentUser.full_name;
-      
-      await fetchData();
-      switchView('dashboard');
-    } else {
-      errorEl.innerText = "Invalid username or password";
+      if (res.ok) {
+        const data = await res.json();
+        currentUser = data.user;
+        document.getElementById('login-screen').style.display = 'none';
+        
+        // Update Profile UI
+        const profileName = document.querySelector('.user-profile span');
+        if (profileName) profileName.innerText = currentUser.full_name;
+        
+        await fetchData();
+        switchView('dashboard');
+      } else {
+        errorEl.innerText = "Invalid username or password";
+        errorEl.style.display = 'block';
+      }
+    } catch (err) {
+      errorEl.innerText = "Connection error. Is the server running?";
       errorEl.style.display = 'block';
     }
-  } catch (err) {
-    errorEl.innerText = "Connection error. Is the server running?";
-    errorEl.style.display = 'block';
-  }
-};
+  };
+}
 
 const fetchData = async () => {
   try {
@@ -380,6 +383,9 @@ const views = {
       return searchable.includes(normalizedQuery);
     });
 
+    const customerCount = new Set(reports.map(report => report.customer_id)).size;
+    const reportsWithImages = reports.filter(report => (report.images || []).length > 0).length;
+
     return `
     <div class="animate-fade-in">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; gap: 1rem">
@@ -390,6 +396,24 @@ const views = {
         <button class="btn-primary" onclick="window.openReportModal()">
           <i data-lucide="file-plus-2"></i> New Report
         </button>
+      </div>
+
+      <div class="stats-grid report-stats" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 2.5rem">
+        <div class="stat-card">
+          <div class="stat-label">Total Reports</div>
+          <div class="stat-value">${reports.length}</div>
+          <div class="stat-trend trend-up"><i data-lucide="files"></i> Logged records</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Customers Covered</div>
+          <div class="stat-value">${customerCount}</div>
+          <div class="stat-trend trend-up"><i data-lucide="users"></i> Linked customers</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">With Images</div>
+          <div class="stat-value">${reportsWithImages}</div>
+          <div class="stat-trend trend-up"><i data-lucide="image"></i> Attached evidence</div>
+        </div>
       </div>
 
       <div class="section-card">
