@@ -1,4 +1,6 @@
-from sqlalchemy import Column, Integer, String, BigInteger, Text, JSON, Date, DateTime
+from sqlalchemy import Column, Integer, String, BigInteger, Text, JSON, Date, DateTime, ForeignKey
+from sqlalchemy.dialects.mysql import LONGBLOB
+from sqlalchemy.orm import relationship
 from backend.database import Base
 import datetime
 
@@ -15,6 +17,7 @@ class Customer(Base):
     webpass = Column(String(255), default="12345678")
     anydesks = Column(JSON) # Stored as JSON array
     date = Column(Date, default=datetime.date.today)
+    reports = relationship("Report", back_populates="customer", cascade="all, delete-orphan")
 
 class Bug(Base):
     __tablename__ = "bugs"
@@ -29,8 +32,30 @@ class Bug(Base):
 class Report(Base):
     __tablename__ = "reports"
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    report_name = Column(String(255), nullable=False)
+    customer_id = Column(BigInteger, ForeignKey("customers.id", ondelete="CASCADE"), nullable=False, index=True)
+    written_by = Column(String(255), nullable=False)
+    title = Column(String(255), nullable=False)
+    description = Column(Text)
+    troubleshooting = Column(Text)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    # Legacy columns are kept nullable so older deployments can roll forward without
+    # dropping any previous placeholder report data.
+    report_name = Column(String(255))
     report_type = Column(String(100))
     generated_by = Column(String(255))
     data_json = Column(JSON)
+
+    customer = relationship("Customer", back_populates="reports")
+    images = relationship("ReportImage", back_populates="report", cascade="all, delete-orphan")
+
+class ReportImage(Base):
+    __tablename__ = "report_images"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    report_id = Column(Integer, ForeignKey("reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    filename = Column(String(255))
+    mime_type = Column(String(100), default="application/octet-stream")
+    data = Column(LONGBLOB, nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    report = relationship("Report", back_populates="images")
