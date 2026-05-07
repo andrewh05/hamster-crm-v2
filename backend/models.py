@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, BigInteger, Text, JSON, Date, DateTime
-from .database import Base
+from backend.database import Base
 import datetime
 
 class Customer(Base):

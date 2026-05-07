@@ -1,8 +1,8 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
-from . import models, schemas
-from .database import engine, get_db
+from backend import models, schemas
+from backend.database import engine, get_db
 from fastapi.middleware.cors import CORSMiddleware
 
 # Create database tables

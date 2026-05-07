@@ -20,7 +20,7 @@ class Customer(CustomerBase):
     id: int
     date: date
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class BugBase(BaseModel):
     title: str
@@ -35,7 +35,7 @@ class Bug(BugBase):
     id: int
     date: date
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class ReportBase(BaseModel):
     report_name: str
@@ -47,4 +47,4 @@ class Report(ReportBase):
     id: int
     created_at: datetime
     class Config:
-        orm_mode = True
+        from_attributes = True

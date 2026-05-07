@@ -1,28 +1,34 @@
 import './style.css'
 
+// API Configuration
+const API_URL = 'http://localhost:8000';
+
 // State Management
-let customers = JSON.parse(localStorage.getItem('hamster_customers')) || [
-  { id: 1715097600000, name: 'ZREIK SAMER', email: 'chezsamerlavage@Yopougon.com', company: 'CHEZ SAMER', phone: '0505636814', location: 'Yopougon', telegram: '@zreik_samer', anydesk: '998 776 554', date: new Date().toISOString().split('T')[0] },
-  { id: 1, name: 'Alex Rivera', email: 'alex@rivera.io', company: 'Rivera Tech', phone: '+1 234 567 890', location: 'San Francisco, CA', telegram: '', anydesk: '', date: '2024-05-01' },
-  { id: 2, name: 'Sarah Chen', email: 'sarah.c@tech.com', company: 'Cloud Dynamics', phone: '+1 987 654 321', location: 'Toronto, Canada', telegram: '', anydesk: '', date: '2024-05-03' },
-  { id: 3, name: 'Marcus Wright', email: 'm.wright@design.co', company: 'Wright Design', phone: '+1 555 444 333', location: 'London, UK', telegram: '', anydesk: '', date: '2024-04-28' },
-  { id: 5, name: 'Elena Gomez', email: 'elena@gomez.net', company: 'Gomez Global', phone: '+1 111 222 333', location: 'Madrid, Spain', telegram: '', anydesk: '', date: '2024-04-15' },
-];
+let customers = [];
+let bugs = [];
 
-let bugs = JSON.parse(localStorage.getItem('hamster_bugs')) || [
-  { id: 1, title: 'UI Alignment on Mobile', description: 'The sidebar overlaps content on smaller screens.', severity: 'Medium', status: 'Open', date: '2024-05-07' },
-  { id: 2, title: 'Export CSV Error', description: 'Exporting more than 50 customers fails with a timeout.', severity: 'High', status: 'Solved', date: '2024-05-06' }
-];
-
-// Ensure ZREIK SAMER is present for the demo
-if (!customers.find(c => c.name === 'ZREIK SAMER')) {
-  customers.unshift({ id: 1715097600000, name: 'ZREIK SAMER', email: 'chezsamerlavage@Yopougon.com', company: 'CHEZ SAMER', phone: '0505636814', location: 'Yopougon', telegram: '@zreik_samer', anydesk: '998 776 554', date: new Date().toISOString().split('T')[0] });
-  localStorage.setItem('hamster_customers', JSON.stringify(customers));
+const fetchData = async () => {
+  try {
+    const custRes = await fetch(`${API_URL}/customers/`);
+    customers = await custRes.json();
+    
+    const bugRes = await fetch(`${API_URL}/bugs/`);
+    bugs = await bugRes.json();
+    
+    // Fallback for ZREIK SAMER demo entry if DB is empty
+    if (customers.length === 0) {
+       customers = [
+         { id: 1715097600000, name: 'ZREIK SAMER', email: 'chezsamerlavage@Yopougon.com', company: 'CHEZ SAMER', phone: '0505636814', location: 'Yopougon', telegram: '@zreik_samer', anydesk: '998 776 554', date: new Date().toISOString().split('T')[0] }
+       ];
+    }
+  } catch (err) {
+    console.error("API Error:", err);
+  }
 }
 
-const saveToLocal = () => {
-  localStorage.setItem('hamster_customers', JSON.stringify(customers));
-  localStorage.setItem('hamster_bugs', JSON.stringify(bugs));
+const syncData = async () => {
+  await fetchData();
+  switchView(currentView);
 }
 
 // DOM Elements
@@ -299,7 +305,9 @@ const views = {
 };
 
 // Navigation
+let currentView = 'dashboard';
 const switchView = (viewName) => {
+  currentView = viewName;
   viewContainer.innerHTML = views[viewName]();
   lucide.createIcons();
 
