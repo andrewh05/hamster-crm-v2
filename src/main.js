@@ -373,7 +373,7 @@ const views = {
         <div class="stat-card">
           <div class="stat-label">With Images</div>
           <div class="stat-value">${reportsWithImages}</div>
-          <div class="stat-trend trend-up"><i data-lucide="image"></i> Stored as blobs</div>
+          <div class="stat-trend trend-up"><i data-lucide="image"></i> Attached evidence</div>
         </div>
       </div>
 
@@ -824,7 +824,9 @@ window.openReportModal = () => {
   document.getElementById('report-selected-customer').innerHTML = '';
   document.getElementById('report-customer-matches').innerHTML = '';
   document.getElementById('report-image-preview').innerHTML = '';
+  document.getElementById('report-upload-summary').innerText = 'PNG, JPG, or screenshots';
   reportModal.style.display = 'flex';
+  lucide.createIcons();
   document.getElementById('report-customer-search').focus();
 };
 
@@ -905,7 +907,12 @@ window.handleReportCustomerSearch = () => {
 window.previewReportImages = () => {
   const input = document.getElementById('report-images');
   const preview = document.getElementById('report-image-preview');
+  const summary = document.getElementById('report-upload-summary');
   const files = Array.from(input.files || []);
+
+  summary.innerText = files.length === 0
+    ? 'PNG, JPG, or screenshots'
+    : `${files.length} image${files.length === 1 ? '' : 's'} selected`;
 
   preview.innerHTML = files.map(file => `
     <div class="report-file-pill">
