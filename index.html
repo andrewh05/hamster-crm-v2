@@ -104,81 +104,135 @@
     </div>
 
     <!-- Advanced Details Modal -->
-  <div class="modal-overlay" id="advanced-modal-overlay">
-    <div class="modal">
-      <h2 id="adv-modal-title">Advanced Details</h2>
-      <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Manage technical connection details for this customer.</p>
-      
-      <form id="advanced-form">
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem">
-          <div class="form-group">
-            <label>Telegram API / Handle</label>
-            <input type="text" id="adv-telegram" placeholder="@username">
-          </div>
-          <div class="form-group">
-            <label>Telegram Chat ID</label>
-            <input type="text" id="adv-chatid" placeholder="123456789">
-          </div>
-        </div>
-        
-        <div class="form-group">
-          <label>Web App Password</label>
-          <input type="text" id="adv-webpass" placeholder="12345678">
-        </div>
-        
-        <div class="form-group">
-          <label style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem">
-            AnyDesk Addresses
-            <button type="button" id="add-anydesk-btn" style="background: rgba(16, 185, 129, 0.1); color: var(--accent); border: 1px solid rgba(16, 185, 129, 0.2); padding: 4px 10px; border-radius: 8px; cursor: pointer; font-size: 0.75rem; display: flex; align-items: center; gap: 4px; transition: var(--transition)">
-              <i data-lucide="plus" style="width: 12px"></i> Add New
-            </button>
-          </label>
-          <div id="anydesk-list" style="display: flex; flex-direction: column; gap: 0.75rem">
-            <!-- Dynamic AnyDesk Inputs -->
-          </div>
-        </div>
-        
-        <div style="display: flex; gap: 1rem; margin-top: 2rem">
-          <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-adv-modal">Cancel</button>
-          <button type="submit" class="btn-primary" style="flex: 1">Save Changes</button>
-        </div>
-      </form>
-    </div>
-  <!-- Bug Tracking Modal -->
-  <div class="modal-overlay" id="bug-modal-overlay">
-    <div class="modal">
-      <h2 id="bug-modal-title">Report New Bug</h2>
-      <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Log a technical issue or system error for tracking.</p>
-      
-      <form id="bug-form">
-        <input type="hidden" id="bug-id">
-        <div class="form-group">
-          <label>Bug Title</label>
-          <input type="text" id="bug-title" placeholder="e.g., Dashboard slow to load" required>
-        </div>
-        
-        <div class="form-group">
-          <label>Description</label>
-          <textarea id="bug-desc" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); padding: 0.85rem 1rem; border-radius: 12px; color: white; outline: none; min-height: 100px; font-family: inherit;" placeholder="Describe the issue in detail..."></textarea>
-        </div>
+    <div class="modal-overlay" id="advanced-modal-overlay">
+      <div class="modal">
+        <h2 id="adv-modal-title">Advanced Details</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Manage technical connection details for this customer.</p>
 
-        <div class="form-group">
-          <label>Severity</label>
-          <select id="bug-severity" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); padding: 0.85rem 1rem; border-radius: 12px; color: white; outline: none; appearance: none;">
-            <option value="Low" style="background: #0d1424">Low</option>
-            <option value="Medium" style="background: #0d1424">Medium</option>
-            <option value="High" style="background: #0d1424">High</option>
-            <option value="Critical" style="background: #0d1424">Critical</option>
-          </select>
-        </div>
-        
-        <div style="display: flex; gap: 1rem; margin-top: 2rem">
-          <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-bug-modal">Cancel</button>
-          <button type="submit" class="btn-primary" style="flex: 1">Log Bug</button>
-        </div>
-      </form>
+        <form id="advanced-form">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem">
+            <div class="form-group">
+              <label>Telegram API / Handle</label>
+              <input type="text" id="adv-telegram" placeholder="@username">
+            </div>
+            <div class="form-group">
+              <label>Telegram Chat ID</label>
+              <input type="text" id="adv-chatid" placeholder="123456789">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Web App Password</label>
+            <input type="text" id="adv-webpass" placeholder="12345678">
+          </div>
+
+          <div class="form-group">
+            <label style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem">
+              AnyDesk Addresses
+              <button type="button" id="add-anydesk-btn" style="background: rgba(16, 185, 129, 0.1); color: var(--accent); border: 1px solid rgba(16, 185, 129, 0.2); padding: 4px 10px; border-radius: 8px; cursor: pointer; font-size: 0.75rem; display: flex; align-items: center; gap: 4px; transition: var(--transition)">
+                <i data-lucide="plus" style="width: 12px"></i> Add New
+              </button>
+            </label>
+            <div id="anydesk-list" style="display: flex; flex-direction: column; gap: 0.75rem">
+              <!-- Dynamic AnyDesk Inputs -->
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 1rem; margin-top: 2rem">
+            <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-adv-modal">Cancel</button>
+            <button type="submit" class="btn-primary" style="flex: 1">Save Changes</button>
+          </div>
+        </form>
+      </div>
     </div>
-  </div>
+
+    <!-- Customer Report Modal -->
+    <div class="modal-overlay" id="report-modal-overlay">
+      <div class="modal report-modal">
+        <h2>New Customer Report</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Attach the report to a customer and store images directly in the database.</p>
+
+        <form id="report-form">
+          <div class="form-group">
+            <label>Customer</label>
+            <div style="position: relative">
+              <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+              <input type="text" id="report-customer-search" placeholder="Search customer by any field" style="padding-left: 40px" autocomplete="off" required>
+            </div>
+            <div id="report-selected-customer"></div>
+            <div id="report-customer-matches" class="report-customer-matches"></div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem">
+            <div class="form-group">
+              <label>Written By</label>
+              <input type="text" id="report-written-by" required>
+            </div>
+            <div class="form-group">
+              <label>Title</label>
+              <input type="text" id="report-title" placeholder="Installation follow-up" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Description</label>
+            <textarea id="report-desc" class="text-area" placeholder="What happened, what was checked, and customer context..." required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label>Troubleshooting</label>
+            <textarea id="report-troubleshooting" class="text-area" placeholder="Steps taken, fixes applied, pending action..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label>Images</label>
+            <input type="file" id="report-images" accept="image/*" multiple style="padding-left: 1rem">
+            <div id="report-image-preview" class="report-image-preview"></div>
+          </div>
+
+          <div style="display: flex; gap: 1rem; margin-top: 2rem">
+            <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-report-modal">Cancel</button>
+            <button type="submit" class="btn-primary" style="flex: 1">Save Report</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Bug Tracking Modal -->
+    <div class="modal-overlay" id="bug-modal-overlay">
+      <div class="modal">
+        <h2 id="bug-modal-title">Report New Bug</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Log a technical issue or system error for tracking.</p>
+
+        <form id="bug-form">
+          <input type="hidden" id="bug-id">
+          <div class="form-group">
+            <label>Bug Title</label>
+            <input type="text" id="bug-title" placeholder="e.g., Dashboard slow to load" required>
+          </div>
+
+          <div class="form-group">
+            <label>Description</label>
+            <textarea id="bug-desc" class="text-area" placeholder="Describe the issue in detail..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label>Severity</label>
+            <select id="bug-severity" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); padding: 0.85rem 1rem; border-radius: 12px; color: white; outline: none; appearance: none;">
+              <option value="Low" style="background: #0d1424">Low</option>
+              <option value="Medium" style="background: #0d1424">Medium</option>
+              <option value="High" style="background: #0d1424">High</option>
+              <option value="Critical" style="background: #0d1424">Critical</option>
+            </select>
+          </div>
+
+          <div style="display: flex; gap: 1rem; margin-top: 2rem">
+            <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-bug-modal">Cancel</button>
+            <button type="submit" class="btn-primary" style="flex: 1">Log Bug</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
   <script type="module" src="/src/main.js"></script>
     <script>

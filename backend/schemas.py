@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import date, datetime
 
@@ -11,7 +11,7 @@ class CustomerBase(BaseModel):
     telegram: Optional[str] = None
     chatid: Optional[str] = None
     webpass: Optional[str] = "12345678"
-    anydesks: Optional[List[str]] = []
+    anydesks: Optional[List[str]] = Field(default_factory=list)
 
 class CustomerCreate(CustomerBase):
     id: int
@@ -37,14 +37,27 @@ class Bug(BugBase):
     class Config:
         from_attributes = True
 
+class ReportImage(BaseModel):
+    id: int
+    filename: Optional[str] = None
+    mime_type: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
 class ReportBase(BaseModel):
-    report_name: str
-    report_type: str
-    generated_by: str
-    data_json: dict
+    customer_id: int
+    written_by: str
+    title: str
+    description: Optional[str] = None
+    troubleshooting: Optional[str] = None
 
 class Report(ReportBase):
     id: int
     created_at: datetime
+    customer: Optional[Customer] = None
+    images: List[ReportImage] = Field(default_factory=list)
+
     class Config:
         from_attributes = True

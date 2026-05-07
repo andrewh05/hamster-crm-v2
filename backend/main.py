@@ -1,6 +1,8 @@
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Response
 from sqlalchemy.orm import Session
-from typing import List
+from sqlalchemy.orm import joinedload
+from sqlalchemy import String, cast, inspect, text, or_
+from typing import List, Optional
 from backend import models, schemas
 from backend.database import engine, get_db
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,6 +10,35 @@ import datetime
 
 # Create database tables
 models.Base.metadata.create_all(bind=engine)
+
+def ensure_report_schema():
+    inspector = inspect(engine)
+    if "reports" not in inspector.get_table_names():
+        return
+
+    existing_columns = {column["name"] for column in inspector.get_columns("reports")}
+    column_statements = {
+        "customer_id": "ALTER TABLE reports ADD COLUMN customer_id BIGINT NULL",
+        "written_by": "ALTER TABLE reports ADD COLUMN written_by VARCHAR(255) NULL",
+        "title": "ALTER TABLE reports ADD COLUMN title VARCHAR(255) NULL",
+        "description": "ALTER TABLE reports ADD COLUMN description TEXT NULL",
+        "troubleshooting": "ALTER TABLE reports ADD COLUMN troubleshooting TEXT NULL",
+        "created_at": "ALTER TABLE reports ADD COLUMN created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP",
+        "report_name": "ALTER TABLE reports ADD COLUMN report_name VARCHAR(255) NULL",
+        "report_type": "ALTER TABLE reports ADD COLUMN report_type VARCHAR(100) NULL",
+        "generated_by": "ALTER TABLE reports ADD COLUMN generated_by VARCHAR(255) NULL",
+        "data_json": "ALTER TABLE reports ADD COLUMN data_json JSON NULL",
+    }
+
+    with engine.begin() as connection:
+        for column_name, statement in column_statements.items():
+            if column_name not in existing_columns:
+                connection.execute(text(statement))
+
+        if "report_name" in existing_columns:
+            connection.execute(text("ALTER TABLE reports MODIFY report_name VARCHAR(255) NULL"))
+
+ensure_report_schema()
 
 app = FastAPI(title="Hamster CRM API", version="1.0.0")
 
@@ -25,6 +56,34 @@ app.add_middleware(
 @app.get("/customers/", response_model=List[schemas.Customer])
 def get_customers(db: Session = Depends(get_db)):
     return db.query(models.Customer).all()
+
+@app.get("/customers/search/", response_model=List[schemas.Customer])
+def search_customers(q: str = "", db: Session = Depends(get_db)):
+    query = q.strip()
+    if not query:
+        return []
+
+    pattern = f"%{query}%"
+    return (
+        db.query(models.Customer)
+        .filter(
+            or_(
+                cast(models.Customer.id, String).ilike(pattern),
+                models.Customer.name.ilike(pattern),
+                models.Customer.email.ilike(pattern),
+                models.Customer.company.ilike(pattern),
+                models.Customer.phone.ilike(pattern),
+                models.Customer.location.ilike(pattern),
+                models.Customer.telegram.ilike(pattern),
+                models.Customer.chatid.ilike(pattern),
+                models.Customer.webpass.ilike(pattern),
+                cast(models.Customer.anydesks, String).ilike(pattern),
+                cast(models.Customer.date, String).ilike(pattern),
+            )
+        )
+        .limit(25)
+        .all()
+    )
 
 @app.post("/customers/", response_model=schemas.Customer)
 def create_customer(customer: schemas.CustomerCreate, db: Session = Depends(get_db)):
@@ -98,7 +157,93 @@ def delete_bug(bug_id: int, db: Session = Depends(get_db)):
 
 @app.get("/reports/", response_model=List[schemas.Report])
 def get_reports(db: Session = Depends(get_db)):
-    return db.query(models.Report).all()
+    return (
+        db.query(models.Report)
+        .options(joinedload(models.Report.customer), joinedload(models.Report.images))
+        .filter(
+            models.Report.customer_id.isnot(None),
+            models.Report.title.isnot(None),
+            models.Report.written_by.isnot(None),
+        )
+        .order_by(models.Report.created_at.desc())
+        .all()
+    )
+
+@app.post("/reports/", response_model=schemas.Report)
+async def create_report(
+    customer_id: int = Form(...),
+    written_by: str = Form(...),
+    title: str = Form(...),
+    description: str = Form(""),
+    troubleshooting: str = Form(""),
+    images: Optional[List[UploadFile]] = File(default=None),
+    db: Session = Depends(get_db),
+):
+    db_customer = db.query(models.Customer).filter(models.Customer.id == customer_id).first()
+    if not db_customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    db_report = models.Report(
+        customer_id=customer_id,
+        written_by=written_by,
+        title=title,
+        description=description,
+        troubleshooting=troubleshooting,
+        report_name=title,
+        report_type="customer",
+        generated_by=written_by,
+        data_json={"customer_id": customer_id},
+    )
+    db.add(db_report)
+    db.flush()
+
+    for image in images or []:
+        data = await image.read()
+        if not data:
+            continue
+        db.add(
+            models.ReportImage(
+                report_id=db_report.id,
+                filename=image.filename,
+                mime_type=image.content_type or "application/octet-stream",
+                data=data,
+            )
+        )
+
+    db.commit()
+    return (
+        db.query(models.Report)
+        .options(joinedload(models.Report.customer), joinedload(models.Report.images))
+        .filter(models.Report.id == db_report.id)
+        .first()
+    )
+
+@app.get("/reports/{report_id}/images/{image_id}")
+def get_report_image(report_id: int, image_id: int, db: Session = Depends(get_db)):
+    image = (
+        db.query(models.ReportImage)
+        .filter(
+            models.ReportImage.id == image_id,
+            models.ReportImage.report_id == report_id,
+        )
+        .first()
+    )
+    if not image:
+        raise HTTPException(status_code=404, detail="Image not found")
+
+    headers = {}
+    if image.filename:
+        headers["Content-Disposition"] = f'inline; filename="{image.filename}"'
+    return Response(content=image.data, media_type=image.mime_type, headers=headers)
+
+@app.delete("/reports/{report_id}")
+def delete_report(report_id: int, db: Session = Depends(get_db)):
+    db_report = db.query(models.Report).filter(models.Report.id == report_id).first()
+    if not db_report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    db.delete(db_report)
+    db.commit()
+    return {"message": "Report deleted"}
 
 if __name__ == "__main__":
     import uvicorn
