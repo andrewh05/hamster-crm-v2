@@ -9,6 +9,11 @@ let customers = JSON.parse(localStorage.getItem('hamster_customers')) || [
   { id: 5, name: 'Elena Gomez', email: 'elena@gomez.net', company: 'Gomez Global', phone: '+1 111 222 333', location: 'Madrid, Spain', telegram: '', anydesk: '', date: '2024-04-15' },
 ];
 
+let bugs = JSON.parse(localStorage.getItem('hamster_bugs')) || [
+  { id: 1, title: 'UI Alignment on Mobile', description: 'The sidebar overlaps content on smaller screens.', severity: 'Medium', status: 'Open', date: '2024-05-07' },
+  { id: 2, title: 'Export CSV Error', description: 'Exporting more than 50 customers fails with a timeout.', severity: 'High', status: 'Solved', date: '2024-05-06' }
+];
+
 // Ensure ZREIK SAMER is present for the demo
 if (!customers.find(c => c.name === 'ZREIK SAMER')) {
   customers.unshift({ id: 1715097600000, name: 'ZREIK SAMER', email: 'chezsamerlavage@Yopougon.com', company: 'CHEZ SAMER', phone: '0505636814', location: 'Yopougon', telegram: '@zreik_samer', anydesk: '998 776 554', date: new Date().toISOString().split('T')[0] });
@@ -17,6 +22,7 @@ if (!customers.find(c => c.name === 'ZREIK SAMER')) {
 
 const saveToLocal = () => {
   localStorage.setItem('hamster_customers', JSON.stringify(customers));
+  localStorage.setItem('hamster_bugs', JSON.stringify(bugs));
 }
 
 // DOM Elements
@@ -208,7 +214,86 @@ const views = {
     </div>
   `;
   },
-  deals: () => `<div class="animate-fade-in"><h1>Deals</h1><p style="color: var(--text-muted)">Pipeline management coming soon...</p></div>`,
+  bugs: () => {
+    return `
+    <div class="animate-fade-in">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3rem">
+        <div>
+          <h1 style="font-size: 2.25rem; margin-bottom: 0.5rem">Bug Tracking</h1>
+          <p style="color: var(--text-muted)">Monitor and resolve system issues and technical glitches.</p>
+        </div>
+        <button class="btn-primary" onclick="window.openBugModal()">
+          <i data-lucide="bug"></i> Report New Bug
+        </button>
+      </div>
+
+      <div class="section-card">
+        <table>
+          <thead>
+            <tr>
+              <th>Bug Details</th>
+              <th>Severity</th>
+              <th>Status</th>
+              <th>Date Logged</th>
+              <th style="text-align: right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bugs.length === 0 ? `<tr><td colspan="5" style="text-align: center; padding: 4rem; color: var(--text-muted)">No bugs reported yet. System is healthy!</td></tr>` : 
+              bugs.map(bug => `
+              <tr>
+                <td>
+                  <div style="font-weight: 600; margin-bottom: 0.25rem">${bug.title}</div>
+                  <div style="font-size: 0.85rem; color: var(--text-muted); max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${bug.description}</div>
+                </td>
+                <td>
+                  <span class="severity-badge" style="
+                    padding: 4px 10px; 
+                    border-radius: 50px; 
+                    font-size: 0.75rem; 
+                    font-weight: 600;
+                    background: ${
+                      bug.severity === 'Critical' ? 'rgba(239, 68, 68, 0.1)' : 
+                      bug.severity === 'High' ? 'rgba(245, 158, 11, 0.1)' : 
+                      bug.severity === 'Medium' ? 'rgba(59, 130, 246, 0.1)' : 'rgba(16, 185, 129, 0.1)'
+                    };
+                    color: ${
+                      bug.severity === 'Critical' ? '#ef4444' : 
+                      bug.severity === 'High' ? '#f59e11' : 
+                      bug.severity === 'Medium' ? '#3b82f6' : '#10b981'
+                    };
+                    border: 1px solid ${
+                      bug.severity === 'Critical' ? 'rgba(239, 68, 68, 0.2)' : 
+                      bug.severity === 'High' ? 'rgba(245, 158, 11, 0.2)' : 
+                      bug.severity === 'Medium' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(16, 185, 129, 0.2)'
+                    };
+                  ">${bug.severity}</span>
+                </td>
+                <td>
+                  <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem">
+                    <div style="width: 8px; height: 8px; border-radius: 50%; background: ${bug.status === 'Solved' ? '#10b981' : '#ef4444'}"></div>
+                    <span style="color: ${bug.status === 'Solved' ? '#10b981' : '#ef4444'}; font-weight: 500">${bug.status}</span>
+                  </div>
+                </td>
+                <td><div style="font-size: 0.9rem; color: var(--text-muted)">${bug.date}</div></td>
+                <td>
+                  <div style="display: flex; gap: 0.5rem; justify-content: flex-end">
+                    <button class="action-plus-btn" style="background: ${bug.status === 'Solved' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)'}; color: ${bug.status === 'Solved' ? '#10b981' : 'var(--text-main)'}; border: 1px solid var(--glass-border); width: 34px; height: 34px;" title="${bug.status === 'Solved' ? 'Reopen' : 'Mark as Solved'}" onclick="window.toggleBugStatus(${bug.id})">
+                      <i data-lucide="${bug.status === 'Solved' ? 'rotate-ccw' : 'check-circle'}" style="width: 14px"></i>
+                    </button>
+                    <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 34px; height: 34px;" title="Delete" onclick="window.deleteBug(${bug.id})">
+                      <i data-lucide="trash-2" style="width: 14px"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    `;
+  },
   reports: () => `<div class="animate-fade-in"><h1>Reports</h1><p style="color: var(--text-muted)">Advanced analytics coming soon...</p></div>`,
   settings: () => `<div class="animate-fade-in"><h1>Settings</h1><p style="color: var(--text-muted)">Platform configuration coming soon...</p></div>`,
 };
@@ -534,14 +619,70 @@ window.copyWebCredentials = (id, element) => {
   });
 };
 
+// Bug Tracking Functions
+window.openBugModal = () => {
+  const bugModal = document.getElementById('bug-modal-overlay');
+  const bugForm = document.getElementById('bug-form');
+  bugForm.reset();
+  bugModal.style.display = 'flex';
+};
+
+window.toggleBugStatus = (id) => {
+  const bug = bugs.find(b => b.id === id);
+  if (bug) {
+    bug.status = bug.status === 'Solved' ? 'Open' : 'Solved';
+    saveToLocal();
+    switchView('bugs');
+  }
+};
+
+window.deleteBug = (id) => {
+  if (confirm('Are you sure you want to delete this bug report?')) {
+    bugs = bugs.filter(b => b.id !== id);
+    saveToLocal();
+    switchView('bugs');
+  }
+};
+
+// Event Listeners for Modals
+window.addEventListener('click', (e) => {
+  const advModal = document.getElementById('advanced-modal-overlay');
+  const bugModal = document.getElementById('bug-modal-overlay');
+  const custModal = document.getElementById('customer-modal');
+  
+  if (e.target === advModal) advModal.style.display = 'none';
+  if (e.target === bugModal) bugModal.style.display = 'none';
+  if (e.target === custModal) custModal.style.display = 'none';
+});
+
 document.getElementById('close-adv-modal').onclick = () => {
   document.getElementById('advanced-modal-overlay').style.display = 'none';
 };
 
-// Close menus when clicking outside
-window.addEventListener('click', () => {
-  document.querySelectorAll('.action-dropdown').forEach(m => m.classList.remove('active'));
-});
+document.getElementById('close-bug-modal').onclick = () => {
+  document.getElementById('bug-modal-overlay').style.display = 'none';
+};
+
+document.getElementById('bug-form').onsubmit = (e) => {
+  e.preventDefault();
+  const title = document.getElementById('bug-title').value;
+  const description = document.getElementById('bug-desc').value;
+  const severity = document.getElementById('bug-severity').value;
+  
+  const newBug = {
+    id: Date.now(),
+    title,
+    description,
+    severity,
+    status: 'Open',
+    date: new Date().toISOString().split('T')[0]
+  };
+  
+  bugs.unshift(newBug);
+  saveToLocal();
+  document.getElementById('bug-modal-overlay').style.display = 'none';
+  switchView('bugs');
+};
 
 // Start App
 switchView('dashboard');
