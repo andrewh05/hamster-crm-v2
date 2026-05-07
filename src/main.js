@@ -29,7 +29,7 @@ const views = {
   dashboard: () => {
     const today = new Date().toISOString().split('T')[0];
     const thisMonth = today.substring(0, 7);
-    
+
     const todayAdded = customers.filter(c => c.date === today).length;
     const monthAdded = customers.filter(c => c.date.startsWith(thisMonth)).length;
 
@@ -40,7 +40,7 @@ const views = {
         <p style="color: var(--text-muted)">Here's what's happening with your customers today.</p>
       </div>
       
-      <div class="stats-grid">
+      <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 2.5rem">
         <div class="stat-card">
           <div class="stat-label">Total Customers</div>
           <div class="stat-value">${customers.length}</div>
@@ -62,92 +62,69 @@ const views = {
             <i data-lucide="trending-up"></i> ${thisMonth}
           </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">System Health</div>
-          <div class="stat-value">99.9%</div>
-          <div class="stat-trend trend-up">
-            <i data-lucide="shield-check"></i> Uptime Secure
-          </div>
-        </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 3fr 1fr; gap: 2.5rem; align-items: start">
-        <div class="section-card">
-          <div class="section-header">
-            <h2>Recent Additions</h2>
-            <div style="display: flex; gap: 0.75rem">
-              <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border);" onclick="window.switchView('customers')">View All</button>
-              <button class="btn-primary" id="add-customer-btn">
-                <i data-lucide="plus"></i> New
-              </button>
-            </div>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Customer</th>
-                <th>Email</th>
-                <th>Company</th>
-                <th>Location</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${customers.slice(0, 5).map(cust => `
-                <tr>
-                  <td>
-                    <div class="customer-info">
-                      <div class="customer-avatar">${cust.name[0]}</div>
-                      <div style="font-weight: 600">${cust.name}</div>
-                    </div>
-                  </td>
-                  <td>
-                    <div style="display: flex; align-items: center; gap: 0.5rem">
-                      <div style="font-size: 0.8rem; color: var(--text-muted)">${cust.email}</div>
-                      <button class="copy-btn" onclick="window.copyToClipboard('${cust.email}', this)">
-                        <i data-lucide="copy" style="width: 14px"></i>
-                      </button>
-                    </div>
-                  </td>
-                  <td><div style="font-weight: 500">${cust.company || '—'}</div></td>
-                  <td><div style="font-size: 0.9rem; color: var(--text-muted)">${cust.location || '—'}</div></td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
+      </div>
 
-        <div class="section-card">
-          <div class="section-header">
-            <h2>Quick Actions</h2>
+      <div class="section-card animate-fade-in">
+        <div class="section-header">
+          <div>
+            <h2 style="margin-bottom: 0.25rem">Recent Customer Additions</h2>
+            <p style="color: var(--text-muted); font-size: 0.875rem">Displaying the last 10 entries in your database</p>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 1rem">
-            <button class="nav-link" style="width: 100%; border: 1px solid var(--glass-border); text-align: left;" onclick="alert('Exporting data...')">
-              <i data-lucide="download"></i> Export Database
+          <div style="display: flex; gap: 0.75rem">
+            <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border);" onclick="window.switchView('customers')">View All</button>
+            <button class="btn-primary" id="add-customer-btn">
+              <i data-lucide="plus"></i> New Customer
             </button>
-            <button class="nav-link" style="width: 100%; border: 1px solid var(--glass-border); text-align: left;" onclick="window.switchView('reports')">
-              <i data-lucide="pie-chart"></i> View Analytics
-            </button>
-            <button class="nav-link" style="width: 100%; border: 1px solid var(--glass-border); text-align: left;" onclick="window.switchView('settings')">
-              <i data-lucide="share-2"></i> Cloud Sync
-            </button>
-          </div>
-          
-          <div style="margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--glass-border)">
-            <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--text-muted)">System Status</h3>
-            <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem">
-              <div style="width: 8px; height: 8px; border-radius: 50%; background: var(--primary)"></div>
-              <span>NAS Server: Online</span>
-            </div>
           </div>
         </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Customer Name</th>
+              <th>Email Address</th>
+              <th>Company / Business</th>
+              <th>Primary Location</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${customers.slice(0, 10).map(cust => `
+              <tr>
+                <td>
+                  <div class="customer-info">
+                    <div class="customer-avatar">${cust.name[0]}</div>
+                    <div style="font-weight: 600">${cust.name}</div>
+                  </div>
+                </td>
+                <td>
+                  <div style="display: flex; align-items: center; gap: 0.5rem">
+                    <div style="font-size: 0.85rem">${cust.email}</div>
+                    <button class="copy-btn" onclick="window.copyToClipboard('${cust.email}', this)">
+                      <i data-lucide="copy" style="width: 14px"></i>
+                    </button>
+                  </div>
+                </td>
+                <td><div style="font-weight: 500">${cust.company || '—'}</div></td>
+                <td><div style="font-size: 0.9rem; color: var(--text-muted)">${cust.location || '—'}</div></td>
+                <td>
+                  <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.4rem 0.8rem; font-size: 0.75rem" onclick="window.switchView('customers')">
+                    Manage
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
       </div>
     </div>
   `;
   },
   customers: () => {
     const query = window.customerSearchQuery || '';
-    const filtered = customers.filter(c => 
-      c.name.toLowerCase().includes(query.toLowerCase()) || 
+    const filtered = customers.filter(c =>
+      c.name.toLowerCase().includes(query.toLowerCase()) ||
       c.company.toLowerCase().includes(query.toLowerCase()) ||
       c.email.toLowerCase().includes(query.toLowerCase()) ||
       (c.location && c.location.toLowerCase().includes(query.toLowerCase())) ||
@@ -178,7 +155,7 @@ const views = {
               <th>Company</th>
               <th>Location</th>
               <th>Phone</th>
-              <th>Actions</th>
+              <th style="text-align: right; padding-right: 2rem">Actions</th>
             </tr>
           </thead>
           <tbody id="customer-table-body">
@@ -203,26 +180,25 @@ const views = {
                 <td>
                   <div style="display: flex; align-items: center; gap: 0.5rem">
                     <div style="font-size: 0.9rem">${cust.phone || '—'}</div>
-                    ${cust.phone ? `
-                    <button class="copy-btn" onclick="window.copyToClipboard('${cust.phone}', this)">
-                      <i data-lucide="copy" style="width: 14px"></i>
-                    </button>` : ''}
                   </div>
                 </td>
                 <td>
-                  <div class="action-menu-container" style="display: flex; gap: 0.5rem; align-items: center;">
-                    <button class="action-plus-btn" style="background: var(--glass-hover); color: var(--text-main); box-shadow: none; border: 1px solid var(--glass-border);" title="Copy Full Info" onclick="window.copyFullInfo(${cust.id}, this)">
-                      <i data-lucide="clipboard-list" style="width: 16px"></i>
-                    </button>
-                    <button class="action-plus-btn" onclick="window.toggleActionMenu(event, ${cust.id})">
-                      <i data-lucide="plus"></i>
-                    </button>
-                    <div class="action-dropdown" id="menu-${cust.id}">
-                      <button onclick="window.editCustomer(${cust.id})"><i data-lucide="edit-3"></i> Edit Details</button>
-                      <button onclick="window.setAdvancedInfo(${cust.id})"><i data-lucide="settings-2"></i> Advanced Info</button>
-                      <button class="delete-opt" onclick="window.deleteCustomer(${cust.id})"><i data-lucide="trash-2"></i> Delete</button>
+                    <div class="action-menu-container" style="display: flex; gap: 0.65rem; align-items: center; justify-content: flex-end; padding-right: 1rem">
+                      <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.05); color: var(--text-main); box-shadow: none; border: 1px solid var(--glass-border); width: 34px; height: 34px;" title="Copy Full Info" onclick="window.copyFullInfo(${cust.id}, this)">
+                        <i data-lucide="clipboard-list" style="width: 14px"></i>
+                      </button>
+                      <button class="action-plus-btn" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.2); box-shadow: none; width: 34px; height: 34px;" title="Web Credentials" onclick="window.copyWebCredentials(${cust.id}, this)">
+                        <i data-lucide="globe" style="width: 14px"></i>
+                      </button>
+                      <button class="action-plus-btn" style="width: 34px; height: 34px;" onclick="window.toggleActionMenu(event, ${cust.id})">
+                        <i data-lucide="plus" style="width: 14px"></i>
+                      </button>
+                      <div class="action-dropdown" id="menu-${cust.id}">
+                        <button onclick="window.editCustomer(${cust.id})"><i data-lucide="edit-3"></i> Edit Details</button>
+                        <button onclick="window.setAdvancedInfo(${cust.id})"><i data-lucide="settings-2"></i> Advanced Info</button>
+                        <button class="delete-opt" onclick="window.deleteCustomer(${cust.id})"><i data-lucide="trash-2"></i> Delete</button>
+                      </div>
                     </div>
-                  </div>
                 </td>
               </tr>
             `).join('')}
@@ -241,7 +217,7 @@ const views = {
 const switchView = (viewName) => {
   viewContainer.innerHTML = views[viewName]();
   lucide.createIcons();
-  
+
   // Update active link
   document.querySelectorAll('.nav-link').forEach(link => {
     link.classList.toggle('active', link.dataset.view === viewName);
@@ -258,14 +234,14 @@ const switchView = (viewName) => {
   if (searchInput) {
     searchInput.oninput = (e) => {
       window.customerSearchQuery = e.target.value;
-      const filtered = customers.filter(c => 
-        c.name.toLowerCase().includes(window.customerSearchQuery.toLowerCase()) || 
+      const filtered = customers.filter(c =>
+        c.name.toLowerCase().includes(window.customerSearchQuery.toLowerCase()) ||
         c.company.toLowerCase().includes(window.customerSearchQuery.toLowerCase()) ||
         c.email.toLowerCase().includes(window.customerSearchQuery.toLowerCase()) ||
         (c.location && c.location.toLowerCase().includes(window.customerSearchQuery.toLowerCase())) ||
         (c.phone && c.phone.toLowerCase().includes(window.customerSearchQuery.toLowerCase()))
       );
-      
+
       const tbody = document.getElementById('customer-table-body');
       tbody.innerHTML = filtered.map(cust => `
         <tr>
@@ -295,9 +271,12 @@ const switchView = (viewName) => {
             </div>
           </td>
           <td>
-            <div class="action-menu-container" style="display: flex; gap: 0.5rem; align-items: center;">
+            <div class="action-menu-container" style="display: flex; gap: 0.35rem; align-items: center;">
               <button class="action-plus-btn" style="background: var(--glass-hover); color: var(--text-main); box-shadow: none; border: 1px solid var(--glass-border);" title="Copy Full Info" onclick="window.copyFullInfo(${cust.id}, this)">
                 <i data-lucide="clipboard-list" style="width: 16px"></i>
+              </button>
+              <button class="action-plus-btn" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.2); box-shadow: none;" title="Web Credentials" onclick="window.copyWebCredentials(${cust.id}, this)">
+                <i data-lucide="globe" style="width: 16px"></i>
               </button>
               <button class="action-plus-btn" onclick="window.toggleActionMenu(event, ${cust.id})">
                 <i data-lucide="plus"></i>
@@ -333,7 +312,7 @@ document.getElementById('close-modal').onclick = () => modal.style.display = 'no
 customerForm.onsubmit = (e) => {
   e.preventDefault();
   const editingId = customerForm.dataset.editingId;
-  
+
   const customerData = {
     name: document.getElementById('cust-name').value,
     email: document.getElementById('cust-email').value,
@@ -356,12 +335,12 @@ customerForm.onsubmit = (e) => {
     };
     customers.unshift(newCust);
   }
-  
+
   saveToLocal();
   modal.style.display = 'none';
   customerForm.reset();
   document.querySelector('#customer-modal h2').innerText = 'Add New Customer';
-  
+
   // Refresh current view
   const activeView = document.querySelector('.nav-link.active').dataset.view;
   switchView(activeView);
@@ -392,18 +371,18 @@ window.copyToClipboard = (text, element) => {
 window.copyFullInfo = (id, element) => {
   const cust = customers.find(c => c.id === id);
   if (!cust) return;
-  
+
   let text = `${cust.name}\n${cust.company || '—'}\n${cust.location || '—'}\n${cust.phone || '—'}\n${cust.email}`;
-  
+
   if (cust.telegram || cust.chatid) {
     text += `\nTelegram: ${cust.telegram || '—'} (${cust.chatid || 'No Chat ID'})`;
   }
-  
+
   const anydesks = cust.anydesks || (cust.anydesk ? [cust.anydesk] : []);
   if (anydesks.length > 0) {
     text += `\nAnyDesk: ${anydesks.join(' / ')}`;
   }
-  
+
   navigator.clipboard.writeText(text).then(() => {
     const originalContent = element.innerHTML;
     element.innerHTML = '<i data-lucide="check" style="width: 18px; color: var(--primary)"></i>';
@@ -418,13 +397,13 @@ window.copyFullInfo = (id, element) => {
 window.editCustomer = (id) => {
   const cust = customers.find(c => c.id === id);
   if (!cust) return;
-  
+
   document.getElementById('cust-name').value = cust.name;
   document.getElementById('cust-email').value = cust.email;
   document.getElementById('cust-company').value = cust.company || '';
   document.getElementById('cust-phone').value = cust.phone || '';
   document.getElementById('cust-location').value = cust.location || '';
-  
+
   customerForm.dataset.editingId = id;
   document.querySelector('#customer-modal h2').innerText = 'Edit Customer Details';
   modal.style.display = 'flex';
@@ -440,7 +419,7 @@ window.toggleActionMenu = (event, id) => {
   menus.forEach(m => {
     if (m.id !== `menu-${id}`) m.classList.remove('active');
   });
-  
+
   const menu = document.getElementById(`menu-${id}`);
   menu.classList.toggle('active');
 };
@@ -448,16 +427,17 @@ window.toggleActionMenu = (event, id) => {
 window.setAdvancedInfo = (id) => {
   const cust = customers.find(c => c.id === id);
   if (!cust) return;
-  
+
   const advModal = document.getElementById('advanced-modal-overlay');
   const advForm = document.getElementById('advanced-form');
   const advTitle = document.getElementById('adv-modal-title');
   const anydeskList = document.getElementById('anydesk-list');
-  
+
   advTitle.innerText = `Advanced Info: ${cust.name}`;
   document.getElementById('adv-telegram').value = cust.telegram || '';
   document.getElementById('adv-chatid').value = cust.chatid || '';
-  
+  document.getElementById('adv-webpass').value = cust.webpass || '12345678';
+
   // Clear and render AnyDesk inputs
   anydeskList.innerHTML = '';
   const anydesks = cust.anydesks || (cust.anydesk ? [cust.anydesk] : []);
@@ -466,7 +446,7 @@ window.setAdvancedInfo = (id) => {
   } else {
     anydesks.forEach(val => window.addAnyDeskInput(val));
   }
-  
+
   advForm.dataset.editingId = id;
   advModal.style.display = 'flex';
 };
@@ -476,12 +456,16 @@ window.addAnyDeskInput = (value = '') => {
   const div = document.createElement('div');
   div.className = 'anydesk-input-row';
   div.style.display = 'flex';
-  div.style.gap = '0.5rem';
+  div.style.gap = '0.75rem';
+  div.style.alignItems = 'center';
   div.innerHTML = `
     <input type="text" class="adv-anydesk-val" value="${value}" placeholder="123 456 789" style="flex: 1">
-    <button type="button" onclick="this.parentElement.remove()" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: none; padding: 0 12px; border-radius: 8px; cursor: pointer">×</button>
+    <button type="button" onclick="this.parentElement.remove()" style="background: rgba(239, 68, 68, 0.15); color: #ff4d4d; border: 1px solid rgba(239, 68, 68, 0.2); width: 38px; height: 38px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s">
+      <i data-lucide="x" style="width: 16px"></i>
+    </button>
   `;
   container.appendChild(div);
+  lucide.createIcons();
 };
 
 document.getElementById('add-anydesk-btn').onclick = () => window.addAnyDeskInput();
@@ -491,15 +475,16 @@ document.getElementById('advanced-form').onsubmit = (e) => {
   e.preventDefault();
   const id = parseInt(e.target.dataset.editingId);
   const custIndex = customers.findIndex(c => c.id === id);
-  
+
   if (custIndex !== -1) {
     const anydeskInputs = document.querySelectorAll('.adv-anydesk-val');
     const anydesks = Array.from(anydeskInputs).map(input => input.value).filter(val => val.trim() !== '');
-    
+
     customers[custIndex] = {
       ...customers[custIndex],
       telegram: document.getElementById('adv-telegram').value,
       chatid: document.getElementById('adv-chatid').value,
+      webpass: document.getElementById('adv-webpass').value,
       anydesks: anydesks,
       anydesk: anydesks[0] || '', // Keep legacy single field for compat
     };
@@ -507,6 +492,46 @@ document.getElementById('advanced-form').onsubmit = (e) => {
     renderView();
     document.getElementById('advanced-modal-overlay').style.display = 'none';
   }
+};
+
+window.copyWebCredentials = (id, element) => {
+  const cust = customers.find(c => c.id === id);
+  if (!cust) return;
+
+  const text = `WEB-APP:
+
+Link: https://hamsterpos.menu/login
+
+Email: ${cust.email}
+
+Password: ${cust.webpass || '12345678'}`;
+
+  navigator.clipboard.writeText(text).then(() => {
+    const originalContent = element.innerHTML;
+    element.innerHTML = '<i data-lucide="check" style="width: 16px; color: var(--primary)"></i> Copied!';
+    lucide.createIcons();
+    setTimeout(() => {
+      element.innerHTML = originalContent;
+      lucide.createIcons();
+    }, 1500);
+  });
+};
+
+window.copyWebCredentials = (id, element) => {
+  const cust = customers.find(c => c.id === id);
+  if (!cust) return;
+
+  const text = `WEB-APP Cridential:\n\nLink: https://hamsterpos.menu/login\n\nEmail: ${cust.email}\n\nPassword: ${cust.webpass || '12345678'}`;
+
+  navigator.clipboard.writeText(text).then(() => {
+    const originalContent = element.innerHTML;
+    element.innerHTML = '<i data-lucide="check" style="width: 16px; color: var(--primary)"></i>';
+    lucide.createIcons();
+    setTimeout(() => {
+      element.innerHTML = originalContent;
+      lucide.createIcons();
+    }, 1500);
+  });
 };
 
 document.getElementById('close-adv-modal').onclick = () => {
