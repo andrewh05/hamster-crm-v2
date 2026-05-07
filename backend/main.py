@@ -4,6 +4,7 @@ from typing import List
 from backend import models, schemas
 from backend.database import engine, get_db
 from fastapi.middleware.cors import CORSMiddleware
+import datetime
 
 # Create database tables
 models.Base.metadata.create_all(bind=engine)
@@ -27,8 +28,36 @@ def get_customers(db: Session = Depends(get_db)):
 
 @app.post("/customers/", response_model=schemas.Customer)
 def create_customer(customer: schemas.CustomerCreate, db: Session = Depends(get_db)):
+    # Check if customer already exists by ID
+    existing = db.query(models.Customer).filter(models.Customer.id == customer.id).first()
+    if existing:
+        return existing
+        
     db_customer = models.Customer(**customer.dict())
     db.add(db_customer)
+    db.commit()
+    db.refresh(db_customer)
+    return db_customer
+
+@app.delete("/customers/{customer_id}")
+def delete_customer(customer_id: int, db: Session = Depends(get_db)):
+    db_customer = db.query(models.Customer).filter(models.Customer.id == customer_id).first()
+    if not db_customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    db.delete(db_customer)
+    db.commit()
+    return {"message": "Customer deleted"}
+
+@app.put("/customers/{customer_id}", response_model=schemas.Customer)
+def update_customer(customer_id: int, customer: schemas.CustomerCreate, db: Session = Depends(get_db)):
+    db_customer = db.query(models.Customer).filter(models.Customer.id == customer_id).first()
+    if not db_customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    
+    update_data = customer.dict(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(db_customer, key, value)
+    
     db.commit()
     db.refresh(db_customer)
     return db_customer
@@ -55,6 +84,15 @@ def update_bug_status(bug_id: int, status: str, db: Session = Depends(get_db)):
     db_bug.status = status
     db.commit()
     return {"message": "Status updated"}
+
+@app.delete("/bugs/{bug_id}")
+def delete_bug(bug_id: int, db: Session = Depends(get_db)):
+    db_bug = db.query(models.Bug).filter(models.Bug.id == bug_id).first()
+    if not db_bug:
+        raise HTTPException(status_code=404, detail="Bug not found")
+    db.delete(db_bug)
+    db.commit()
+    return {"message": "Bug deleted"}
 
 # --- Reports Endpoints ---
 

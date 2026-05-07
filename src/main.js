@@ -1,7 +1,7 @@
 import './style.css'
 
 // API Configuration
-const API_URL = 'http://localhost:8000';
+const API_URL = 'https://api.learncodinglb.com';
 
 // State Management
 let customers = [];
@@ -14,13 +14,6 @@ const fetchData = async () => {
     
     const bugRes = await fetch(`${API_URL}/bugs/`);
     bugs = await bugRes.json();
-    
-    // Fallback for ZREIK SAMER demo entry if DB is empty
-    if (customers.length === 0) {
-       customers = [
-         { id: 1715097600000, name: 'ZREIK SAMER', email: 'chezsamerlavage@Yopougon.com', company: 'CHEZ SAMER', phone: '0505636814', location: 'Yopougon', telegram: '@zreik_samer', anydesk: '998 776 554', date: new Date().toISOString().split('T')[0] }
-       ];
-    }
   } catch (err) {
     console.error("API Error:", err);
   }
@@ -402,7 +395,7 @@ document.querySelectorAll('.nav-link').forEach(link => {
 // Modal Logic
 document.getElementById('close-modal').onclick = () => modal.style.display = 'none';
 
-customerForm.onsubmit = (e) => {
+customerForm.onsubmit = async (e) => {
   e.preventDefault();
   const editingId = customerForm.dataset.editingId;
 
@@ -414,38 +407,63 @@ customerForm.onsubmit = (e) => {
     location: document.getElementById('cust-location').value,
   };
 
-  if (editingId) {
-    const index = customers.findIndex(c => c.id == editingId);
-    if (index !== -1) {
-      customers[index] = { ...customers[index], ...customerData };
+  try {
+    if (editingId) {
+      const cust = customers.find(c => c.id == editingId);
+      const payload = { 
+        ...cust, 
+        ...customerData,
+        anydesks: cust.anydesks || []
+      };
+      
+      await fetch(`${API_URL}/customers/${editingId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      delete customerForm.dataset.editingId;
+    } else {
+      const payload = { 
+        ...customerData, 
+        id: Date.now(),
+        telegram: "",
+        chatid: "",
+        webpass: "12345678",
+        anydesks: []
+      };
+      
+      const response = await fetch(`${API_URL}/customers/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(JSON.stringify(errorData));
+      }
     }
-    delete customerForm.dataset.editingId;
-  } else {
-    const newCust = {
-      id: Date.now(),
-      ...customerData,
-      date: new Date().toISOString().split('T')[0]
-    };
-    customers.unshift(newCust);
+    
+    await fetchData();
+    modal.style.display = 'none';
+    customerForm.reset();
+    document.querySelector('#customer-modal h2').innerText = 'Add New Customer';
+    switchView(currentView);
+  } catch (err) {
+    console.error("Save Error:", err);
   }
-
-  saveToLocal();
-  modal.style.display = 'none';
-  customerForm.reset();
-  document.querySelector('#customer-modal h2').innerText = 'Add New Customer';
-
-  // Refresh current view
-  const activeView = document.querySelector('.nav-link.active').dataset.view;
-  switchView(activeView);
 };
 
 // Exposed functions for HTML onclicks
-window.deleteCustomer = (id) => {
+window.deleteCustomer = async (id) => {
   if (confirm('Are you sure you want to delete this customer?')) {
-    customers = customers.filter(c => c.id !== id);
-    saveToLocal();
-    const activeView = document.querySelector('.nav-link.active').dataset.view;
-    switchView(activeView);
+    try {
+      await fetch(`${API_URL}/customers/${id}`, { method: 'DELETE' });
+      await fetchData();
+      switchView(currentView);
+    } catch (err) {
+      console.error("Delete Error:", err);
+    }
   }
 };
 
@@ -564,26 +582,35 @@ window.addAnyDeskInput = (value = '') => {
 document.getElementById('add-anydesk-btn').onclick = () => window.addAnyDeskInput();
 
 // Advanced Form Handler
-document.getElementById('advanced-form').onsubmit = (e) => {
+document.getElementById('advanced-form').onsubmit = async (e) => {
   e.preventDefault();
   const id = parseInt(e.target.dataset.editingId);
-  const custIndex = customers.findIndex(c => c.id === id);
+  const cust = customers.find(c => c.id === id);
 
-  if (custIndex !== -1) {
+  if (cust) {
     const anydeskInputs = document.querySelectorAll('.adv-anydesk-val');
     const anydesks = Array.from(anydeskInputs).map(input => input.value).filter(val => val.trim() !== '');
 
-    customers[custIndex] = {
-      ...customers[custIndex],
+    const payload = {
+      ...cust,
       telegram: document.getElementById('adv-telegram').value,
       chatid: document.getElementById('adv-chatid').value,
       webpass: document.getElementById('adv-webpass').value,
       anydesks: anydesks,
-      anydesk: anydesks[0] || '', // Keep legacy single field for compat
     };
-    saveToLocal();
-    renderView();
-    document.getElementById('advanced-modal-overlay').style.display = 'none';
+
+    try {
+      await fetch(`${API_URL}/customers/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      await fetchData();
+      switchView(currentView);
+      document.getElementById('advanced-modal-overlay').style.display = 'none';
+    } catch (err) {
+      console.error("Advanced Update Error:", err);
+    }
   }
 };
 
@@ -635,20 +662,25 @@ window.openBugModal = () => {
   bugModal.style.display = 'flex';
 };
 
-window.toggleBugStatus = (id) => {
+window.toggleBugStatus = async (id) => {
   const bug = bugs.find(b => b.id === id);
   if (bug) {
-    bug.status = bug.status === 'Solved' ? 'Open' : 'Solved';
-    saveToLocal();
+    const newStatus = bug.status === 'Solved' ? 'Open' : 'Solved';
+    await fetch(`${API_URL}/bugs/${id}/status?status=${newStatus}`, { method: 'PATCH' });
+    await fetchData();
     switchView('bugs');
   }
 };
 
-window.deleteBug = (id) => {
+window.deleteBug = async (id) => {
   if (confirm('Are you sure you want to delete this bug report?')) {
-    bugs = bugs.filter(b => b.id !== id);
-    saveToLocal();
-    switchView('bugs');
+    try {
+      await fetch(`${API_URL}/bugs/${id}`, { method: 'DELETE' });
+      await fetchData();
+      switchView('bugs');
+    } catch (err) {
+      console.error("Delete Bug Error:", err);
+    }
   }
 };
 
@@ -671,26 +703,24 @@ document.getElementById('close-bug-modal').onclick = () => {
   document.getElementById('bug-modal-overlay').style.display = 'none';
 };
 
-document.getElementById('bug-form').onsubmit = (e) => {
+document.getElementById('bug-form').onsubmit = async (e) => {
   e.preventDefault();
-  const title = document.getElementById('bug-title').value;
-  const description = document.getElementById('bug-desc').value;
-  const severity = document.getElementById('bug-severity').value;
-  
-  const newBug = {
-    id: Date.now(),
-    title,
-    description,
-    severity,
-    status: 'Open',
-    date: new Date().toISOString().split('T')[0]
+  const payload = {
+    title: document.getElementById('bug-title').value,
+    description: document.getElementById('bug-desc').value,
+    severity: document.getElementById('bug-severity').value,
   };
   
-  bugs.unshift(newBug);
-  saveToLocal();
+  await fetch(`${API_URL}/bugs/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  
+  await fetchData();
   document.getElementById('bug-modal-overlay').style.display = 'none';
   switchView('bugs');
 };
 
 // Start App
-switchView('dashboard');
+fetchData().then(() => switchView('dashboard'));
