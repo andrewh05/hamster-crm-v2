@@ -59,3 +59,10 @@ class ReportImage(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     report = relationship("Report", back_populates="images")
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String(50), unique=True, index=True)
+    password = Column(String(255))
+    full_name = Column(String(100))

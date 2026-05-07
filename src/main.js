@@ -609,5 +609,11 @@ document.getElementById('bug-form').onsubmit = async (e) => {
   switchView('bugs');
 };
 
+// Set default user for auto-login
+currentUser = { username: 'andrew', full_name: 'Andrew Pos' };
+
 // Start App
-lucide.createIcons();
+fetchData().then(() => {
+  switchView('dashboard');
+  lucide.createIcons();
+});
