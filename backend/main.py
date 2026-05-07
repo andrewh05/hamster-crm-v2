@@ -9,6 +9,17 @@ import datetime
 # Create database tables
 models.Base.metadata.create_all(bind=engine)
 
+# Create default user if none exists
+def create_default_user():
+    db = SessionLocal()
+    if not db.query(models.User).first():
+        admin = models.User(username="andrew", password="andrew123", full_name="Andrew Pos")
+        db.add(admin)
+        db.commit()
+    db.close()
+
+create_default_user()
+
 app = FastAPI(title="Hamster CRM API", version="1.0.0")
 
 # Enable CORS for Flutter web and other origins

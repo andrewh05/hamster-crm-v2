@@ -6,6 +6,60 @@ const API_URL = 'https://api.learncodinglb.com';
 // State Management
 let customers = [];
 let bugs = [];
+let currentUser = null;
+
+// Get the current logged-in user name from the UI
+const getCurrentAgent = () => {
+  return currentUser ? currentUser.full_name : 'System Agent';
+};
+
+// Login Handler
+document.getElementById('login-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const username = document.getElementById('login-user').value;
+  const password = document.getElementById('login-pass').value;
+  const errorEl = document.getElementById('login-error');
+
+  try {
+    const res = await fetch(`${API_URL}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      currentUser = data.user;
+      document.getElementById('login-screen').style.display = 'none';
+      
+      // Update Profile UI
+      const profileName = document.querySelector('.user-profile div:last-child');
+      if (profileName) profileName.innerText = currentUser.full_name;
+      
+      await fetchData();
+      switchView('dashboard');
+    } else {
+      errorEl.innerText = "Invalid username or password";
+      errorEl.style.display = 'block';
+    }
+  } catch (err) {
+    errorEl.innerText = "Connection error. Is the server running?";
+    errorEl.style.display = 'block';
+  }
+};
+
+// Exposed functions for HTML onclicks
+window.openBugModal = () => {
+  console.log("🛠️ Bug Modal Triggered");
+  const bugModal = document.getElementById('bug-modal-overlay');
+  const bugForm = document.getElementById('bug-form');
+  if (bugModal && bugForm) {
+    bugForm.reset();
+    bugModal.setAttribute('style', 'display: flex !important; visibility: visible !important; opacity: 1 !important;');
+  } else {
+    console.error("❌ Modal or Form missing in DOM");
+  }
+};
 
 const fetchData = async () => {
   try {
@@ -231,6 +285,7 @@ const views = {
           <thead>
             <tr>
               <th>Bug Details</th>
+              <th>Agent</th>
               <th>Severity</th>
               <th>Status</th>
               <th>Date Logged</th>
@@ -245,6 +300,7 @@ const views = {
                   <div style="font-weight: 600; margin-bottom: 0.25rem">${bug.title}</div>
                   <div style="font-size: 0.85rem; color: var(--text-muted); max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${bug.description}</div>
                 </td>
+                <td><div style="font-size: 0.9rem">${bug.agent_name || 'System'}</div></td>
                 <td>
                   <span class="severity-badge" style="
                     padding: 4px 10px; 
@@ -655,20 +711,17 @@ window.copyWebCredentials = (id, element) => {
 };
 
 // Bug Tracking Functions
-window.openBugModal = () => {
-  const bugModal = document.getElementById('bug-modal-overlay');
-  const bugForm = document.getElementById('bug-form');
-  bugForm.reset();
-  bugModal.style.display = 'flex';
-};
-
 window.toggleBugStatus = async (id) => {
   const bug = bugs.find(b => b.id === id);
   if (bug) {
     const newStatus = bug.status === 'Solved' ? 'Open' : 'Solved';
-    await fetch(`${API_URL}/bugs/${id}/status?status=${newStatus}`, { method: 'PATCH' });
-    await fetchData();
-    switchView('bugs');
+    try {
+      await fetch(`${API_URL}/bugs/${id}/status?status=${newStatus}`, { method: 'PATCH' });
+      await fetchData();
+      switchView('bugs');
+    } catch (err) {
+      console.error("Status Update Error:", err);
+    }
   }
 };
 
@@ -707,20 +760,25 @@ document.getElementById('bug-form').onsubmit = async (e) => {
   e.preventDefault();
   const payload = {
     title: document.getElementById('bug-title').value,
+    agent_name: getCurrentAgent(),
     description: document.getElementById('bug-desc').value,
     severity: document.getElementById('bug-severity').value,
   };
   
-  await fetch(`${API_URL}/bugs/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  
-  await fetchData();
-  document.getElementById('bug-modal-overlay').style.display = 'none';
-  switchView('bugs');
+  try {
+    await fetch(`${API_URL}/bugs/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    
+    await fetchData();
+    document.getElementById('bug-modal-overlay').style.display = 'none';
+    switchView('bugs');
+  } catch (err) {
+    console.error("Bug Report Error:", err);
+  }
 };
 
-// Start App
-fetchData().then(() => switchView('dashboard'));
+// Start App - Dashboard is now locked behind login
+lucide.createIcons();

@@ -25,7 +25,8 @@ class Customer(CustomerBase):
 class BugBase(BaseModel):
     title: str
     description: Optional[str] = None
-    severity: str
+    severity: Optional[str] = "Medium"
+    agent_name: Optional[str] = "System"
     status: str = "Open"
 
 class BugCreate(BugBase):

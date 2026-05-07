@@ -21,8 +21,9 @@ class Bug(Base):
     id = Column(BigInteger, primary_key=True, index=True)
     title = Column(String(255), nullable=False)
     description = Column(Text)
-    severity = Column(String(20))
-    status = Column(String(20), default="Open")
+    severity = Column(String(50))
+    status = Column(String(50), default="Open")
+    agent_name = Column(String(255))
     date = Column(Date, default=datetime.date.today)
 
 class Report(Base):
