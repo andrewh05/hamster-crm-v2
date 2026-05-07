@@ -267,4 +267,5 @@ def delete_report(report_id: int, db: Session = Depends(get_db)):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    # Optimized for performance: 4 workers, keep-alive, and string-based app loading
+    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, workers=4, loop="auto", http="auto")
