@@ -1025,10 +1025,10 @@ const views = {
                 </button>
                 ${de.status !== 'Finished' ? `
                   <button class="btn-primary" style="padding: 0 1rem; height: 38px; font-size: 0.8rem" onclick="window.openDataEntryFinishModal(${de.id})">Finish</button>
-                  <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 38px; height: 38px; border-radius: 10px" title="Return to Team" onclick="window.returnDataEntry(${de.id})">
-                    <i data-lucide="rotate-ccw" style="width: 18px"></i>
-                  </button>
                 ` : ''}
+                <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 38px; height: 38px; border-radius: 10px" title="Return to Team" onclick="window.returnDataEntry(${de.id})">
+                  <i data-lucide="rotate-ccw" style="width: 18px"></i>
+                </button>
                 <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.03); color: var(--text-muted); border: 1px solid var(--glass-border); width: 38px; height: 38px; border-radius: 10px" title="Delete" onclick="window.deleteDataEntry(${de.id})">
                   <i data-lucide="trash-2" style="width: 16px"></i>
                 </button>

@@ -481,6 +481,7 @@ def return_data_entry(entry_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Entry not found")
     
     db_entry.status = "Returned"
+    db_entry.agent_finished = None # Reset finished agent if returning
     db.commit()
     db.refresh(db_entry)
     return db_entry
