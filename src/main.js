@@ -1291,7 +1291,7 @@ const views = {
             const cust = customers.find(c => c.name === de.customer_name);
             
             return `
-              <article class="section-card" onclick="window.openDataEntryDetailsModal(${de.id})" style="padding: 1.25rem 1.75rem; display: grid; grid-template-columns: 2fr 1.5fr 1fr 1fr 1fr auto; align-items: center; gap: 2rem; position: relative; cursor: pointer; transition: all 0.2s ease">
+              <article class="section-card" onclick="window.openDataEntryDetailsModal(${de.id})" style="padding: 1.25rem 1.75rem; display: grid; grid-template-columns: 2fr 1.5fr 1fr 1fr auto; align-items: center; gap: 2rem; position: relative; cursor: pointer; transition: all 0.2s ease">
               <!-- Left: Customer Info -->
               <div style="display: flex; align-items: center; gap: 1.25rem; min-width: 0">
                 <div style="width: 48px; height: 48px; background: ${statusColor}15; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; position: relative">
@@ -1315,22 +1315,6 @@ const views = {
                 <div style="display: flex; align-items: center; gap: 0.4rem">
                   <i data-lucide="phone" style="width: 12px"></i> ${escapeHTML(cust?.phone || '-')}
                 </div>
-              </div>
-
-              <!-- Files -->
-              <div style="display: flex; gap: 0.6rem" onclick="event.stopPropagation()">
-                <button class="action-plus-btn" style="width: 38px; height: 38px; background: rgba(255,255,255,0.05); border-radius: 10px" title="Initial File" onclick="window.downloadDataEntryFile(${de.id}, 'initial')">
-                  <i data-lucide="file-down" style="width: 18px"></i>
-                </button>
-                ${de.final_filename ? `
-                  <button class="action-plus-btn" style="width: 38px; height: 38px; background: rgba(16, 185, 129, 0.1); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.2)" title="Final Result" onclick="window.downloadDataEntryFile(${de.id}, 'final')">
-                    <i data-lucide="file-check" style="width: 18px"></i>
-                  </button>
-                ` : `
-                  <div style="width: 38px; height: 38px; background: rgba(255,255,255,0.03); border-radius: 10px; display: flex; align-items: center; justify-content: center" title="Pending Result">
-                    <i data-lucide="clock" style="width: 18px; color: var(--text-muted); opacity: 0.5"></i>
-                  </div>
-                `}
               </div>
 
               <!-- Agents -->
@@ -1357,9 +1341,11 @@ const views = {
                 ${de.status !== 'Finished' ? `
                   <button class="btn-primary" style="padding: 0 1.25rem; height: 42px; font-size: 0.85rem; font-weight: 700" onclick="window.openDataEntryFinishModal(${de.id})">Finish Task</button>
                 ` : ''}
-                <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 42px; height: 42px; border-radius: 12px" title="Return to Team" onclick="window.returnDataEntry(${de.id})">
-                  <i data-lucide="rotate-ccw" style="width: 20px"></i>
-                </button>
+                ${de.status === 'Finished' ? `
+                  <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 42px; height: 42px; border-radius: 12px" title="Return to Team" onclick="window.returnDataEntry(${de.id})">
+                    <i data-lucide="rotate-ccw" style="width: 20px"></i>
+                  </button>
+                ` : ''}
                 <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.03); color: var(--text-muted); border: 1px solid var(--glass-border); width: 42px; height: 42px; border-radius: 12px" title="Delete" onclick="window.deleteDataEntry(${de.id})">
                   <i data-lucide="trash-2" style="width: 18px"></i>
                 </button>
