@@ -1882,8 +1882,16 @@ document.getElementById('tutorial-form').onsubmit = async (e) => {
 };
 
 // Data Entry Handlers
-window.openDataEntryAddModal = () => {
+window.openDataEntryAddModal = async () => {
   document.getElementById('data-entry-add-form').reset();
+  
+  // Populate customer search list
+  const datalist = document.getElementById('de-customer-list');
+  if (datalist) {
+    await fetchCustomers(); // Ensure customers are loaded
+    datalist.innerHTML = customers.map(c => `<option value="${escapeHTML(c.name)}">`).join('');
+  }
+  
   document.getElementById('data-entry-add-modal').style.display = 'flex';
 };
 
