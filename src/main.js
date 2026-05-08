@@ -1202,7 +1202,7 @@ const views = {
         <div style="display: flex; gap: 0.75rem; align-items: center">
           <div style="position: relative">
             <i data-lucide="search" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
-            <input type="text" id="de-main-search" placeholder="Search tasks..." style="padding-left: 2.75rem; width: 300px; height: 42px; background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 12px; color: #fff; font-size: 0.9rem">
+            <input type="text" id="de-main-search" placeholder="Search tasks..." value="${escapeHTML(window.dataEntrySearchQuery)}" oninput="window.handleDataEntryMainSearch(event)" style="padding-left: 2.75rem; width: 300px; height: 42px; background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 12px; color: #fff; font-size: 0.9rem">
           </div>
           <button class="btn-primary" onclick="window.openDataEntryAddModal()" style="padding: 0 1.5rem; height: 42px">
             <i data-lucide="plus-circle"></i> New Assignment
@@ -1211,10 +1211,10 @@ const views = {
       </div>
 
       <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem">
-        <button class="de-category-btn active" data-category="all" onclick="window.setDataEntryFilter('all')">All Tasks</button>
-        <button class="de-category-btn" data-category="returned" onclick="window.setDataEntryFilter('returned')">Returned</button>
-        <button class="de-category-btn" data-category="overdue" onclick="window.setDataEntryFilter('overdue')">Overdue</button>
-        <button class="de-category-btn" data-category="finished" onclick="window.setDataEntryFilter('finished')">Finished</button>
+        <button class="de-category-btn ${window.dataEntryFilter === 'all' ? 'active' : ''}" data-category="all" onclick="window.setDataEntryFilter('all')">All Tasks</button>
+        <button class="de-category-btn ${window.dataEntryFilter === 'returned' ? 'active' : ''}" data-category="returned" onclick="window.setDataEntryFilter('returned')">Returned</button>
+        <button class="de-category-btn ${window.dataEntryFilter === 'overdue' ? 'active' : ''}" data-category="overdue" onclick="window.setDataEntryFilter('overdue')">Overdue</button>
+        <button class="de-category-btn ${window.dataEntryFilter === 'finished' ? 'active' : ''}" data-category="finished" onclick="window.setDataEntryFilter('finished')">Finished</button>
       </div>
 
       <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; margin-bottom: 2.5rem">
@@ -2481,33 +2481,31 @@ window.openDataEntryDetailsModal = (id) => {
     </div>
 
     <div>
-      <h4 style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; margin-bottom: 1rem">File Management</h4>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem">
-        <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 16px; border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between">
-          <div>
-            <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase">Initial Upload</div>
-            <div style="font-size: 0.85rem; font-weight: 600; color: #fff; max-width: 150px; overflow: hidden; text-overflow: ellipsis">${escapeHTML(de.initial_filename || 'source.file')}</div>
-          </div>
-          <button class="action-plus-btn" onclick="window.downloadDataEntryFile(${de.id}, 'initial')" style="width: 40px; height: 40px; background: var(--secondary); color: white">
-            <i data-lucide="download"></i>
-          </button>
-        </div>
-
-        <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 16px; border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between">
-          <div>
-            <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase">Final Result</div>
-            <div style="font-size: 0.85rem; font-weight: 600; color: ${de.final_filename ? '#10b981' : 'var(--text-muted)'}; max-width: 150px; overflow: hidden; text-overflow: ellipsis">${de.final_filename ? escapeHTML(de.final_filename) : 'Not completed'}</div>
-          </div>
-          ${de.final_filename ? `
-            <button class="action-plus-btn" onclick="window.downloadDataEntryFile(${de.id}, 'final')" style="width: 40px; height: 40px; background: #10b981; color: white">
-              <i data-lucide="file-check"></i>
-            </button>
-          ` : `
-            <div style="width: 40px; height: 40px; background: rgba(255,255,255,0.05); border-radius: 10px; display: flex; align-items: center; justify-content: center">
-              <i data-lucide="clock" style="width: 20px; color: var(--text-muted)"></i>
+      <h4 style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; margin-bottom: 1rem">Files & Attachments</h4>
+      <div style="display: flex; flex-direction: column; gap: 0.75rem">
+        ${(de.files && de.files.length > 0) ? de.files.map(file => {
+          const isFinal = file.file_type === 'final';
+          return `
+            <div style="background: rgba(255,255,255,0.03); padding: 0.75rem 1.25rem; border-radius: 14px; border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between">
+              <div style="display: flex; align-items: center; gap: 1rem; min-width: 0">
+                <div style="width: 36px; height: 36px; background: ${isFinal ? '#10b98115' : 'rgba(59, 130, 246, 0.1)'}; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+                  <i data-lucide="${isFinal ? 'file-check' : 'file-text'}" style="width: 18px; color: ${isFinal ? '#10b981' : '#3b82f6'}"></i>
+                </div>
+                <div style="min-width: 0">
+                  <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase">${isFinal ? 'Final Result' : 'Initial Upload'}</div>
+                  <div style="font-size: 0.85rem; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px">${escapeHTML(file.filename)}</div>
+                </div>
+              </div>
+              <button class="action-plus-btn" onclick="window.downloadDataEntryFile(${file.id}, null, true)" style="width: 36px; height: 36px; background: var(--glass-hover); color: white; border: 1px solid var(--glass-border)">
+                <i data-lucide="download" style="width: 16px"></i>
+              </button>
             </div>
-          `}
-        </div>
+          `;
+        }).join('') : `
+          <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 14px; border: 1px solid var(--glass-border); text-align: center; color: var(--text-muted); font-size: 0.85rem">
+            No files attached to this task.
+          </div>
+        `}
       </div>
     </div>
 
@@ -2552,8 +2550,12 @@ window.openDataEntryFinishModal = (id) => {
   document.getElementById('data-entry-finish-modal').style.display = 'flex';
 };
 
-window.downloadDataEntryFile = (id, type) => {
-  window.open(`${API_URL}/data-entries/${id}/file/${type}`, '_blank');
+window.downloadDataEntryFile = (id, type, byId = false) => {
+  if (byId) {
+    window.open(`${API_URL}/data-entries/files/${id}`, '_blank');
+  } else {
+    window.open(`${API_URL}/data-entries/${id}/file/${type}`, '_blank');
+  }
 };
 
 window.returnDataEntry = async (id) => {
@@ -2607,7 +2609,11 @@ document.getElementById('data-entry-add-form').onsubmit = async (e) => {
   payload.append('customer_name', document.getElementById('de-customer-name').value.trim());
   payload.append('agent_assigned', getCurrentAgent());
   payload.append('contact_number', document.getElementById('de-contact-number').value.trim());
-  payload.append('file', document.getElementById('de-initial-file').files[0]);
+  
+  const fileInput = document.getElementById('de-initial-file');
+  for (let i = 0; i < fileInput.files.length; i++) {
+    payload.append('files', fileInput.files[i]);
+  }
 
   try {
     submitBtn.disabled = true;
@@ -2634,7 +2640,11 @@ document.getElementById('data-entry-finish-form').onsubmit = async (e) => {
   const payload = new FormData();
   payload.append('agent_finished', getCurrentAgent());
   payload.append('system_tested', document.getElementById('de-finish-tested').checked ? 1 : 0);
-  payload.append('file', document.getElementById('de-final-file').files[0]);
+  
+  const fileInput = document.getElementById('de-final-file');
+  for (let i = 0; i < fileInput.files.length; i++) {
+    payload.append('files', fileInput.files[i]);
+  }
 
   try {
     submitBtn.disabled = true;

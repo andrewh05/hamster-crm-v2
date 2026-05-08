@@ -128,11 +128,23 @@ class DataEntryBase(BaseModel):
 class DataEntryCreate(DataEntryBase):
     pass
 
+class DataEntryFile(BaseModel):
+    id: int
+    entry_id: int
+    file_type: str
+    filename: str
+    mime_type: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
 class DataEntry(DataEntryBase):
     id: int
     created_at: datetime
     initial_filename: Optional[str] = None
     final_filename: Optional[str] = None
+    files: List[DataEntryFile] = []
 
     class Config:
         from_attributes = True

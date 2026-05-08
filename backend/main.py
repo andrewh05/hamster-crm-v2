@@ -21,6 +21,8 @@ def init_db():
     # Ensure schema is up to date
     ensure_report_schema()
     ensure_links_accounts_schema()
+    ensure_data_entry_schema()
+    migrate_data_entry_files()
 
 # Create default user if none exists
 def create_default_user():
@@ -494,17 +496,17 @@ def delete_tutorial(tutorial_id: int, db: Session = Depends(get_db)):
 
 @app.get("/data-entries/", response_model=List[schemas.DataEntry])
 def get_data_entries(db: Session = Depends(get_db)):
-    return db.query(models.DataEntry).order_by(models.DataEntry.created_at.desc()).all()
+    from sqlalchemy.orm import joinedload
+    return db.query(models.DataEntry).options(joinedload(models.DataEntry.files)).order_by(models.DataEntry.created_at.desc()).all()
 
 @app.post("/data-entries/", response_model=schemas.DataEntry)
 async def create_data_entry(
     customer_name: str = Form(...),
     agent_assigned: str = Form(...),
     contact_number: Optional[str] = Form(None),
-    file: UploadFile = File(...),
+    files: List[UploadFile] = File(...),
     db: Session = Depends(get_db),
 ):
-    content = await file.read()
     now = datetime.datetime.utcnow()
     due_date = now + datetime.timedelta(days=2)
     
@@ -513,13 +515,28 @@ async def create_data_entry(
         agent_assigned=agent_assigned,
         contact_number=contact_number,
         status="Pending",
-        initial_file_data=content,
-        initial_filename=file.filename,
-        initial_mime_type=file.content_type,
         created_at=now,
         due_date=due_date
     )
     db.add(db_entry)
+    db.commit()
+    db.refresh(db_entry)
+    
+    for file in files:
+        content = await file.read()
+        db_file = models.DataEntryFile(
+            entry_id=db_entry.id,
+            file_type="initial",
+            filename=file.filename,
+            mime_type=file.content_type,
+            file_data=content
+        )
+        db.add(db_file)
+        
+        # Keep legacy filename for backward compatibility (first file)
+        if not db_entry.initial_filename:
+            db_entry.initial_filename = file.filename
+            
     db.commit()
     db.refresh(db_entry)
     return db_entry
@@ -529,21 +546,32 @@ async def finish_data_entry(
     entry_id: int,
     agent_finished: str = Form(...),
     system_tested: int = Form(0),
-    file: UploadFile = File(...),
+    files: List[UploadFile] = File(...),
     db: Session = Depends(get_db),
 ):
     db_entry = db.query(models.DataEntry).filter(models.DataEntry.id == entry_id).first()
     if not db_entry:
         raise HTTPException(status_code=404, detail="Entry not found")
     
-    content = await file.read()
     db_entry.agent_finished = agent_finished
     db_entry.status = "Finished"
-    db_entry.final_file_data = content
-    db_entry.final_filename = file.filename
-    db_entry.final_mime_type = file.content_type
     db_entry.system_tested = system_tested
     
+    for file in files:
+        content = await file.read()
+        db_file = models.DataEntryFile(
+            entry_id=db_entry.id,
+            file_type="final",
+            filename=file.filename,
+            mime_type=file.content_type,
+            file_data=content
+        )
+        db.add(db_file)
+        
+        # Keep legacy filename for backward compatibility (first file)
+        if not db_entry.final_filename:
+            db_entry.final_filename = file.filename
+            
     db.commit()
     db.refresh(db_entry)
     return db_entry
@@ -572,11 +600,26 @@ def toggle_tested_data_entry(entry_id: int, db: Session = Depends(get_db)):
     return db_entry
 
 @app.get("/data-entries/{entry_id}/file/{file_type}")
-def get_data_entry_file(entry_id: int, file_type: str, db: Session = Depends(get_db)):
+def get_data_entry_file_legacy(entry_id: int, file_type: str, db: Session = Depends(get_db)):
+    # Maintaining this for any old links, but pointing to the new table if possible
     db_entry = db.query(models.DataEntry).filter(models.DataEntry.id == entry_id).first()
     if not db_entry:
         raise HTTPException(status_code=404, detail="Entry not found")
     
+    # Try to find the first file of this type in the new table
+    first_file = db.query(models.DataEntryFile).filter(
+        models.DataEntryFile.entry_id == entry_id,
+        models.DataEntryFile.file_type == file_type
+    ).first()
+    
+    if first_file:
+        return Response(
+            content=first_file.file_data,
+            media_type=first_file.mime_type or "application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{first_file.filename}"'}
+        )
+    
+    # Fallback to legacy columns
     if file_type == "initial":
         data = db_entry.initial_file_data
         filename = db_entry.initial_filename
@@ -595,6 +638,18 @@ def get_data_entry_file(entry_id: int, file_type: str, db: Session = Depends(get
         headers={"Content-Disposition": f'attachment; filename="{filename}"'}
     )
 
+@app.get("/data-entries/files/{file_id}")
+def download_data_entry_file(file_id: int, db: Session = Depends(get_db)):
+    db_file = db.query(models.DataEntryFile).filter(models.DataEntryFile.id == file_id).first()
+    if not db_file:
+        raise HTTPException(status_code=404, detail="File not found")
+    
+    return Response(
+        content=db_file.file_data,
+        media_type=db_file.mime_type or "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{db_file.filename}"'}
+    )
+
 @app.delete("/data-entries/{entry_id}")
 def delete_data_entry(entry_id: int, db: Session = Depends(get_db)):
     db_entry = db.query(models.DataEntry).filter(models.DataEntry.id == entry_id).first()
@@ -604,9 +659,68 @@ def delete_data_entry(entry_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Entry deleted"}
 
+def ensure_data_entry_schema():
+    from backend.database import engine
+    from sqlalchemy import inspect, text
+    with engine.connect() as conn:
+        inspector = inspect(engine)
+        columns = [c['name'] for c in inspector.get_columns("data_entries")]
+        if "contact_number" not in columns:
+            try:
+                conn.execute(text("ALTER TABLE data_entries ADD COLUMN contact_number VARCHAR(50)"))
+                conn.commit()
+            except Exception as e:
+                print(f"Schema update error (DataEntry): {e}")
+
+@app.on_event("startup")
+def startup_event():
+    # DB initialization moved to main block to avoid multi-worker conflicts
+    pass
+
+def migrate_data_entry_files():
+    from backend.database import SessionLocal
+    db = SessionLocal()
+    try:
+        entries = db.query(models.DataEntry).all()
+        for entry in entries:
+            # Check if already migrated
+            existing_files = db.query(models.DataEntryFile).filter(models.DataEntryFile.entry_id == entry.id).count()
+            if existing_files > 0:
+                continue
+                
+            # Migrate initial file
+            if entry.initial_file_data:
+                db_file = models.DataEntryFile(
+                    entry_id=entry.id,
+                    file_type="initial",
+                    filename=entry.initial_filename or "initial_file",
+                    mime_type=entry.initial_mime_type,
+                    file_data=entry.initial_file_data
+                )
+                db.add(db_file)
+            
+            # Migrate final file
+            if entry.final_file_data:
+                db_file = models.DataEntryFile(
+                    entry_id=entry.id,
+                    file_type="final",
+                    filename=entry.final_filename or "final_file",
+                    mime_type=entry.final_mime_type,
+                    file_data=entry.final_file_data
+                )
+                db.add(db_file)
+        db.commit()
+    except Exception as e:
+        print(f"Migration error (DataEntryFiles): {e}")
+    finally:
+        db.close()
+
 if __name__ == "__main__":
     import uvicorn
-    # Initialize database only once in the main process
+    # Initialize database only once in the main process before spawning workers
     init_db()
+    ensure_data_entry_schema()
+    migrate_data_entry_files()
+    
     # Optimized for performance: 4 workers, keep-alive, and string-based app loading
     uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, workers=4, loop="auto", http="auto")

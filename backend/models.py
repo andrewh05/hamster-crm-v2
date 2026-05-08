@@ -107,13 +107,28 @@ class DataEntry(Base):
     agent_assigned = Column(String(255))
     agent_finished = Column(String(255))
     status = Column(String(50), default="Pending") # Pending, Finished, Returned
+    # Legacy single-file columns (to be migrated)
     initial_file_data = Column(LONGBLOB)
     initial_filename = Column(String(255))
     initial_mime_type = Column(String(100))
     final_file_data = Column(LONGBLOB)
     final_filename = Column(String(255))
     final_mime_type = Column(String(100))
+    
+    files = relationship("DataEntryFile", back_populates="entry", cascade="all, delete-orphan")
     system_tested = Column(Integer, default=0) # 0 or 1
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     due_date = Column(DateTime)
     contact_number = Column(String(50))
+
+class DataEntryFile(Base):
+    __tablename__ = "data_entry_files"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    entry_id = Column(Integer, ForeignKey("data_entries.id", ondelete="CASCADE"))
+    file_type = Column(String(20)) # 'initial' or 'final'
+    filename = Column(String(255))
+    mime_type = Column(String(100))
+    file_data = Column(LONGBLOB)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    
+    entry = relationship("DataEntry", back_populates="files")
