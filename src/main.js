@@ -859,9 +859,14 @@ const views = {
                   <i data-lucide="eye"></i> View PDF
                 </button>
               ` : `
-                <a href="${tut.video_url}" target="_blank" class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem; text-decoration: none; justify-content: center">
-                  <i data-lucide="external-link"></i> Watch Video
-                </a>
+                <div style="display: flex; gap: 0.5rem; flex: 1">
+                  <a href="${tut.video_url}" target="_blank" class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem; text-decoration: none; justify-content: center">
+                    <i data-lucide="external-link"></i> Watch
+                  </a>
+                  <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.6rem; width: 42px; justify-content: center" title="Copy Link" onclick="window.copyToClipboard('${escapeHTML(tut.video_url)}', this)">
+                    <i data-lucide="copy" style="width: 16px"></i>
+                  </button>
+                </div>
               `}
               <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 38px; height: 38px; flex-shrink: 0; box-shadow: none" onclick="window.deleteTutorial(${tut.id})">
                 <i data-lucide="trash-2" style="width: 14px"></i>
