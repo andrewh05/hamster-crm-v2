@@ -1735,3 +1735,22 @@ input:focus {
   justify-content: flex-end;
 }
 
+
+/* Pagination */
+.pagination-container {
+  background: rgba(255, 255, 255, 0.01);
+  border-top: 1px solid var(--glass-border);
+  margin-top: auto;
+}
+
+.pagination-container button[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.pagination-container .btn-primary:not([disabled]):hover {
+  transform: translateY(-2px);
+  background: var(--glass-hover) !important;
+  border-color: var(--primary) !important;
+}

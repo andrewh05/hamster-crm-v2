@@ -32,6 +32,9 @@ window.instructionSearchQuery = '';
 window.instructionCategoryFilter = 'All';
 window.bugStatusFilter = 'All';
 window.bugSeverityFilter = 'All';
+window.customerPage = 1;
+const CUSTOMERS_PER_PAGE = 10;
+
 
 // Cache timestamps to prevent redundant fetching
 let lastFetch = {
@@ -277,10 +280,19 @@ const getFilteredCustomers = (query = '') => {
 
 const renderCustomerRows = (query = '') => {
   const filtered = getFilteredCustomers(query);
+  const totalPages = Math.ceil(filtered.length / CUSTOMERS_PER_PAGE);
+  
+  // Ensure current page is valid after filtering
+  if (window.customerPage > totalPages && totalPages > 0) {
+    window.customerPage = totalPages;
+  }
 
-  return filtered.length === 0 ? `
+  const start = (window.customerPage - 1) * CUSTOMERS_PER_PAGE;
+  const paginated = filtered.slice(start, start + CUSTOMERS_PER_PAGE);
+
+  return paginated.length === 0 ? `
     <tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No customers found.</td></tr>
-  ` : filtered.map(cust => `
+  ` : paginated.map(cust => `
     <tr>
       <td>
         <div class="customer-info">
@@ -325,11 +337,61 @@ const renderCustomerRows = (query = '') => {
   `).join('');
 };
 
+const renderCustomerPagination = () => {
+  const filtered = getFilteredCustomers(window.customerSearchQuery || '');
+  const totalPages = Math.ceil(filtered.length / CUSTOMERS_PER_PAGE);
+  
+  if (totalPages <= 1) return '';
+
+  return `
+    <div class="pagination-container" style="display: flex; justify-content: space-between; align-items: center; padding: 1.5rem 2rem; border-top: 1px solid var(--glass-border)">
+      <div style="font-size: 0.85rem; color: var(--text-muted)">
+        Showing <span style="color: #fff; font-weight: 600">${Math.min(filtered.length, (window.customerPage - 1) * CUSTOMERS_PER_PAGE + 1)}</span> to 
+        <span style="color: #fff; font-weight: 600">${Math.min(filtered.length, window.customerPage * CUSTOMERS_PER_PAGE)}</span> of 
+        <span style="color: #fff; font-weight: 600">${filtered.length}</span> customers
+      </div>
+      <div style="display: flex; gap: 0.5rem">
+        <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.5rem 1rem; font-size: 0.85rem" 
+          onclick="window.setCustomerPage(${window.customerPage - 1})" ${window.customerPage === 1 ? 'disabled' : ''}>
+          <i data-lucide="chevron-left"></i> Previous
+        </button>
+        <div style="display: flex; align-items: center; gap: 0.25rem">
+          ${(() => {
+            let pages = [];
+            for (let i = 1; i <= totalPages; i++) {
+              if (i === 1 || i === totalPages || (i >= window.customerPage - 1 && i <= window.customerPage + 1)) {
+                pages.push(i);
+              } else if (pages[pages.length - 1] !== '...') {
+                pages.push('...');
+              }
+            }
+            return pages.map(p => p === '...' ? `<span style="color: var(--text-muted); padding: 0 0.5rem">...</span>` : `
+              <button class="btn-primary" style="width: 36px; height: 36px; justify-content: center; padding: 0; font-size: 0.85rem; background: ${p === window.customerPage ? 'var(--primary)' : 'var(--glass-hover)'}; border: 1px solid ${p === window.customerPage ? 'var(--primary)' : 'var(--glass-border)'}; box-shadow: none" 
+                onclick="window.setCustomerPage(${p})">${p}</button>
+            `).join('');
+          })()}
+        </div>
+        <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.5rem 1rem; font-size: 0.85rem" 
+          onclick="window.setCustomerPage(${window.customerPage + 1})" ${window.customerPage === totalPages ? 'disabled' : ''}>
+          Next <i data-lucide="chevron-right"></i>
+        </button>
+      </div>
+    </div>
+  `;
+};
+
+window.setCustomerPage = (page) => {
+  window.customerPage = page;
+  updateCustomerTable();
+};
+
 const updateCustomerTable = () => {
   const tableBody = document.getElementById('customer-table-body');
+  const pagination = document.getElementById('customer-pagination');
   if (!tableBody) return;
 
   tableBody.innerHTML = renderCustomerRows(window.customerSearchQuery || '');
+  if (pagination) pagination.innerHTML = renderCustomerPagination();
   lucide.createIcons();
 };
 
@@ -976,6 +1038,7 @@ const views = {
           </thead>
           <tbody id="customer-table-body">${renderCustomerRows(query)}</tbody>
         </table>
+        <div id="customer-pagination">${renderCustomerPagination()}</div>
       </div>
     </div>
   `;
@@ -1555,6 +1618,7 @@ const switchView = async (viewName) => {
   if (searchInput) {
     searchInput.oninput = (e) => {
       window.customerSearchQuery = e.target.value;
+      window.customerPage = 1; // Reset to first page on search
       updateCustomerTable();
     };
   }
