@@ -920,9 +920,6 @@ const views = {
     </div>
     `;
   },
-    </div>
-    `;
-  },
   settings: () => `<div class="animate-fade-in"><h1>Settings</h1><p style="color: var(--text-muted)">Platform configuration coming soon...</p></div>`,
 };
 
