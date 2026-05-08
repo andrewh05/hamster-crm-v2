@@ -26,6 +26,7 @@ def init_db():
     ensure_data_entry_schema()
     migrate_data_entry_files()
     ensure_instructions_schema()
+    ensure_resource_codes_schema()
 
 # Create default user if none exists
 def create_default_user():
@@ -91,6 +92,28 @@ def ensure_links_accounts_schema():
                 connection.execute(text(statement))
 
         connection.execute(text("UPDATE links_accounts SET item_type = 'Link' WHERE item_type IS NULL OR item_type = ''"))
+
+
+def ensure_resource_codes_schema():
+    inspector = inspect(engine)
+    if "resource_codes" not in inspector.get_table_names():
+        models.ResourceCode.__table__.create(bind=engine, checkfirst=True)
+        return
+
+    existing_columns = {column["name"] for column in inspector.get_columns("resource_codes")}
+    column_statements = {
+        "title": "ALTER TABLE resource_codes ADD COLUMN title VARCHAR(255) NOT NULL DEFAULT ''",
+        "description": "ALTER TABLE resource_codes ADD COLUMN description TEXT NULL",
+        "code_content": "ALTER TABLE resource_codes ADD COLUMN code_content TEXT NOT NULL",
+        "tab_category": "ALTER TABLE resource_codes ADD COLUMN tab_category VARCHAR(100) NULL DEFAULT 'Default'",
+        "created_at": "ALTER TABLE resource_codes ADD COLUMN created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP",
+        "updated_at": "ALTER TABLE resource_codes ADD COLUMN updated_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP",
+    }
+
+    with engine.begin() as connection:
+        for column_name, statement in column_statements.items():
+            if column_name not in existing_columns:
+                connection.execute(text(statement))
 
 def ensure_instructions_schema():
     inspector = inspect(engine)
@@ -841,3 +864,36 @@ def delete_instruction(item_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Instruction deleted"}
 
+# --- Resource Code Endpoints ---
+
+@app.get("/resource-codes/", response_model=List[schemas.ResourceCode])
+def get_resource_codes(db: Session = Depends(get_db)):
+    return db.query(models.ResourceCode).order_by(models.ResourceCode.created_at.desc()).all()
+
+@app.post("/resource-codes/", response_model=schemas.ResourceCode)
+def create_resource_code(item: schemas.ResourceCodeCreate, db: Session = Depends(get_db)):
+    db_item = models.ResourceCode(**item.dict())
+    db.add(db_item)
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+@app.put("/resource-codes/{item_id}", response_model=schemas.ResourceCode)
+def update_resource_code(item_id: int, item: schemas.ResourceCodeCreate, db: Session = Depends(get_db)):
+    db_item = db.query(models.ResourceCode).filter(models.ResourceCode.id == item_id).first()
+    if not db_item:
+        raise HTTPException(status_code=404, detail="Resource code not found")
+    for key, value in item.dict().items():
+        setattr(db_item, key, value)
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+@app.delete("/resource-codes/{item_id}")
+def delete_resource_code(item_id: int, db: Session = Depends(get_db)):
+    db_item = db.query(models.ResourceCode).filter(models.ResourceCode.id == item_id).first()
+    if not db_item:
+        raise HTTPException(status_code=404, detail="Resource code not found")
+    db.delete(db_item)
+    db.commit()
+    return {"message": "Resource code deleted"}

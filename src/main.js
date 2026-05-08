@@ -13,6 +13,7 @@ let linksAccounts = [];
 let tutorials = [];
 let dataEntries = [];
 let instructions = [];
+let resourceCodes = [];
 let currentUser = null;
 window.tutorialSearchQuery = '';
 window.tutorialTypeFilter = 'All';
@@ -29,6 +30,8 @@ window.linksAccountSearchQuery = '';
 window.linksAccountTypeFilter = 'All';
 window.bugSearchQuery = '';
 window.instructionSearchQuery = '';
+window.resourceCodeSearchQuery = '';
+window.resourceCodeTab = 'Default';
 window.instructionCategoryFilter = 'All';
 window.bugStatusFilter = 'All';
 window.bugSeverityFilter = 'All';
@@ -44,7 +47,8 @@ let lastFetch = {
   linksAccounts: 0,
   tutorials: 0,
   dataEntries: 0,
-  instructions: 0
+  instructions: 0,
+  resourceCodes: 0
 };
 const CACHE_TTL = 30000; // 30 seconds
 
@@ -217,6 +221,17 @@ const fetchDataEntries = async (force = false) => {
       updateDataEntryBadge();
     }
   } catch (err) { console.error("Data Entry Fetch Error:", err); }
+};
+
+const fetchResourceCodes = async (force = false) => {
+  if (!force && Date.now() - lastFetch.resourceCodes < CACHE_TTL && resourceCodes.length > 0) return;
+  try {
+    const res = await fetch(`${API_URL}/resource-codes/`);
+    if (res.ok) {
+      resourceCodes = await res.json();
+      lastFetch.resourceCodes = Date.now();
+    }
+  } catch (err) { console.error("Resource Codes Fetch Error:", err); }
 };
 
 const fetchInstructions = async (force = false) => {
@@ -1429,6 +1444,78 @@ const views = {
     </div>
     `;
   },
+  'resource-codes': () => {
+    const query = (window.resourceCodeSearchQuery || '').toLowerCase();
+    const tab = window.resourceCodeTab || 'Default';
+
+    const filtered = resourceCodes.filter(rc => {
+      const matchesTab = rc.tab_category === tab;
+      const matchesSearch = !query ||
+        rc.title.toLowerCase().includes(query) ||
+        (rc.description || '').toLowerCase().includes(query) ||
+        rc.code_content.toLowerCase().includes(query);
+      return matchesTab && matchesSearch;
+    });
+
+    return `
+    <div class="animate-fade-in">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem">
+        <div>
+          <h1 style="font-size: 2.25rem; margin-bottom: 0.5rem">Resource Codes</h1>
+          <p style="color: var(--text-muted)">Manage and share code snippets, configurations, and scripts.</p>
+        </div>
+        <button class="btn-primary" onclick="window.openResourceCodeModal()">
+          <i data-lucide="plus"></i> Add Resource Code
+        </button>
+      </div>
+
+      <div class="rc-tabs" style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; background: var(--card-bg); padding: 0.5rem; border-radius: 16px; border: 1px solid var(--glass-border);">
+        <button class="rc-tab-btn ${tab === 'Default' ? 'active' : ''}" onclick="window.setResourceCodeTab('Default')">Default</button>
+        <button class="rc-tab-btn ${tab === 'Custom' ? 'active' : ''}" onclick="window.setResourceCodeTab('Custom')">Custom</button>
+        <button class="rc-tab-btn ${tab === 'Customer Custom' ? 'active' : ''}" onclick="window.setResourceCodeTab('Customer Custom')">Customer Custom</button>
+      </div>
+
+      <div class="section-card" style="margin-bottom: 2rem; padding: 1.5rem">
+        <div style="position: relative; width: 100%;">
+          <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+          <input type="text" id="rc-search" placeholder="Search codes in ${tab}..." value="${escapeHTML(window.resourceCodeSearchQuery || '')}" style="padding-left: 40px; width: 100%;">
+        </div>
+      </div>
+
+      <div class="rc-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 1rem;">
+        ${filtered.length === 0 ? `
+          <div style="grid-column: 1 / -1; text-align: center; padding: 5rem; background: var(--card-bg); border-radius: 24px; border: 1px dashed var(--glass-border);">
+            <i data-lucide="code" style="width: 48px; height: 48px; color: var(--text-muted); margin-bottom: 1rem"></i>
+            <p style="color: var(--text-muted)">No codes found in this tab. Add one!</p>
+          </div>
+        ` : filtered.map(rc => `
+          <div class="rc-card" style="background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column;">
+            <div style="padding: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: flex-start;">
+              <div>
+                <h3 style="font-size: 1.1rem; font-weight: 600; color: #fff; margin-bottom: 0.25rem;">${escapeHTML(rc.title)}</h3>
+                ${rc.description ? `<p style="color: var(--text-muted); font-size: 0.85rem;">${escapeHTML(rc.description)}</p>` : ''}
+              </div>
+              <div style="display: flex; gap: 0.25rem; align-items: center">
+                <button class="query-icon-btn" title="Edit" onclick="window.openResourceCodeModal(${rc.id})"><i data-lucide="edit-3" style="width:16px;"></i></button>
+                <button class="query-icon-btn danger" title="Delete" onclick="window.deleteResourceCode(${rc.id})"><i data-lucide="trash-2" style="width:16px;"></i></button>
+              </div>
+            </div>
+            <div style="background: rgba(0,0,0,0.3); padding: 1.25rem; flex: 1; position: relative;">
+              <pre style="font-family: monospace; font-size: 0.8rem; color: #a5b4fc; white-space: pre-wrap; overflow-wrap: break-word; max-height: 200px; overflow-y: auto;">${escapeHTML(rc.code_content)}</pre>
+              <button class="btn-primary" style="position: absolute; top: 0.75rem; right: 0.75rem; padding: 0.4rem 0.75rem; font-size: 0.75rem; background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.3); box-shadow: none;" onclick="window.copyResourceCode(${rc.id}, this)">
+                <i data-lucide="copy" style="width:14px;"></i> Copy
+              </button>
+            </div>
+            <div style="padding: 0.75rem 1.25rem; border-top: 1px solid rgba(255,255,255,0.05); font-size: 0.75rem; color: var(--text-muted); display: flex; justify-content: space-between;">
+              <span>${formatDateTime(rc.created_at)}</span>
+              <span style="color: #818cf8;">${rc.tab_category}</span>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    `;
+  },
   instructions: () => {
     const query = (window.instructionSearchQuery || '').toLowerCase();
     const categoryFilter = window.instructionCategoryFilter || 'All';
@@ -1602,6 +1689,8 @@ const switchView = async (viewName) => {
     await fetchTutorials();
   } else if (viewName === 'data-entry') {
     await fetchDataEntries();
+  } else if (viewName === 'resource-codes') {
+    await fetchResourceCodes();
   } else if (viewName === 'instructions') {
     await fetchInstructions();
   }
@@ -1622,6 +1711,26 @@ const switchView = async (viewName) => {
       window.customerSearchQuery = e.target.value;
       window.customerPage = 1; // Reset to first page on search
       updateCustomerTable();
+    };
+  }
+
+  const rcSearchInput = document.getElementById('rc-search');
+  if (rcSearchInput) {
+    rcSearchInput.oninput = (e) => {
+      window.resourceCodeSearchQuery = e.target.value;
+      switchView('resource-codes');
+      const el = document.getElementById('rc-search');
+      if (el) { el.focus(); el.setSelectionRange(e.target.value.length, e.target.value.length); }
+    };
+  }
+
+  const instructionSearchInput = document.getElementById('instruction-search');
+  if (instructionSearchInput) {
+    instructionSearchInput.oninput = (e) => {
+      window.instructionSearchQuery = e.target.value;
+      viewContainer.innerHTML = views.instructions();
+      lucide.createIcons();
+      document.getElementById('instruction-search').focus();
     };
   }
 
@@ -2950,6 +3059,95 @@ document.getElementById('data-entry-finish-form').onsubmit = async (e) => {
     submitBtn.disabled = false;
     submitBtn.innerText = 'Complete Task';
   }
+};
+
+// --- Resource Code Window Functions ---
+window.setResourceCodeTab = (tab) => {
+  window.resourceCodeTab = tab;
+  window.resourceCodeSearchQuery = '';
+  switchView('resource-codes');
+};
+
+window.copyResourceCode = (id, btn) => {
+  const rc = resourceCodes.find(r => r.id === id);
+  if (!rc) return;
+  navigator.clipboard.writeText(rc.code_content);
+  const orig = btn.innerHTML;
+  btn.innerHTML = '<i data-lucide="check" style="width:14px; color:#10b981;"></i> Copied';
+  lucide.createIcons();
+  setTimeout(() => { btn.innerHTML = orig; lucide.createIcons(); }, 2000);
+};
+
+window.openResourceCodeModal = (id = null) => {
+  const form = document.getElementById('resource-code-form');
+  const title = document.getElementById('resource-code-modal-title');
+  form.reset();
+  
+  if (id) {
+    const rc = resourceCodes.find(r => r.id === id);
+    if (rc) {
+      document.getElementById('rc-title').value = rc.title;
+      document.getElementById('rc-tab').value = rc.tab_category;
+      document.getElementById('rc-desc').value = rc.description || '';
+      document.getElementById('rc-content').value = rc.code_content;
+      form.dataset.editId = id;
+      title.innerText = 'Edit Resource Code';
+    }
+  } else {
+    document.getElementById('rc-tab').value = window.resourceCodeTab || 'Default';
+    delete form.dataset.editId;
+    title.innerText = 'Add Resource Code';
+  }
+  
+  document.getElementById('resource-code-modal-overlay').style.display = 'flex';
+};
+
+document.getElementById('resource-code-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const id = e.target.dataset.editId;
+  const btn = e.target.querySelector('button[type="submit"]');
+  
+  const payload = {
+    title: document.getElementById('rc-title').value.trim(),
+    tab_category: document.getElementById('rc-tab').value,
+    description: document.getElementById('rc-desc').value.trim(),
+    code_content: document.getElementById('rc-content').value
+  };
+
+  try {
+    btn.disabled = true;
+    btn.innerText = 'Saving...';
+    
+    const url = id ? `${API_URL}/resource-codes/${id}` : `${API_URL}/resource-codes/`;
+    const method = id ? 'PUT' : 'POST';
+    
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    
+    if (res.ok) {
+      await fetchResourceCodes(true);
+      document.getElementById('resource-code-modal-overlay').style.display = 'none';
+      switchView('resource-codes');
+    }
+  } catch (err) { console.error("Save Resource Code Error:", err); }
+  finally {
+    btn.disabled = false;
+    btn.innerText = 'Save Resource Code';
+  }
+};
+
+window.deleteResourceCode = async (id) => {
+  if (!confirm('Delete this resource code snippet?')) return;
+  try {
+    const res = await fetch(`${API_URL}/resource-codes/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      await fetchResourceCodes(true);
+      switchView('resource-codes');
+    }
+  } catch (err) { console.error("Delete Resource Code Error:", err); }
 };
 
 window.handleCustomerFileSelect = (event) => {

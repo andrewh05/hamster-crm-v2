@@ -134,6 +134,16 @@ class DataEntryFile(Base):
     
     entry = relationship("DataEntry", back_populates="files")
 
+class ResourceCode(Base):
+    __tablename__ = "resource_codes"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    title = Column(String(255), nullable=False)
+    description = Column(Text)
+    code_content = Column(Text, nullable=False)
+    tab_category = Column(String(100), default="Default") # Default, Custom, Customer Custom
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
 class Instruction(Base):
     __tablename__ = "instructions"
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)

@@ -166,3 +166,20 @@ class Instruction(InstructionBase):
     class Config:
         from_attributes = True
 
+class ResourceCodeBase(BaseModel):
+    title: str
+    description: Optional[str] = None
+    code_content: str
+    tab_category: str = "Default"
+
+class ResourceCodeCreate(ResourceCodeBase):
+    pass
+
+class ResourceCode(ResourceCodeBase):
+    id: int
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
