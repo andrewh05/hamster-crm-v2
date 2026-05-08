@@ -1121,8 +1121,9 @@ const views = {
                 </button>
               </div>
             </article>
-          `).join('');
-        })()}
+          `;
+        }).join('');
+      })()}
       </div>
     </div>
     `;
