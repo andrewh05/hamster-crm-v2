@@ -512,7 +512,79 @@ const updateQueryGrid = () => {
   const queryGrid = document.getElementById('query-grid');
   if (!queryGrid) return;
 
-  queryGrid.innerHTML = renderQueryGrid(window.querySearchQuery || '');
+  grid.innerHTML = renderQueryGrid(window.querySearchQuery || '');
+  lucide.createIcons();
+};
+
+const renderTutorialGrid = () => {
+  const query = (window.tutorialSearchQuery || '').toLowerCase();
+  const typeFilter = window.tutorialTypeFilter || 'All';
+  const filtered = tutorials.filter(tut => {
+    const matchesSearch = !query || 
+      tut.title.toLowerCase().includes(query) || 
+      (tut.description || '').toLowerCase().includes(query);
+    
+    const matchesType = typeFilter === 'All' || tut.tutorial_type === typeFilter;
+    
+    return matchesSearch && matchesType;
+  });
+
+  return filtered.length === 0 ? `
+    <div style="grid-column: 1/-1; text-align: center; padding: 4rem; background: var(--card-bg); border-radius: 24px; border: 1px dashed var(--glass-border);">
+      <i data-lucide="book-open" style="width: 48px; height: 48px; color: var(--text-muted); margin-bottom: 1rem"></i>
+      <p style="color: var(--text-muted)">No tutorials found. Add one to get started!</p>
+    </div>
+  ` : filtered.map(tut => `
+    <article class="query-card">
+      <div class="query-card-top" style="min-height: auto; margin-bottom: 1.5rem">
+        <div style="display: flex; gap: 1rem; align-items: flex-start">
+          <div style="width: 42px; height: 42px; background: ${tut.tutorial_type === 'pdf' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(59, 130, 246, 0.1)'}; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid ${tut.tutorial_type === 'pdf' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(59, 130, 246, 0.2)'}">
+            <i data-lucide="${tut.tutorial_type === 'pdf' ? 'file-text' : 'play-circle'}" style="width: 20px; color: ${tut.tutorial_type === 'pdf' ? '#ef4444' : '#3b82f6'}"></i>
+          </div>
+          <div>
+            <h2 style="margin-bottom: 0.25rem">${escapeHTML(tut.title)}</h2>
+            <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4">${escapeHTML(tut.description || 'No description')}</p>
+          </div>
+        </div>
+      </div>
+      
+      <div style="display: flex; gap: 0.75rem; margin-top: auto">
+        ${tut.tutorial_type === 'pdf' ? `
+          <div style="display: flex; gap: 0.5rem; flex: 1">
+            <button class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem" onclick="window.openPdf(${tut.id})">
+              <i data-lucide="eye"></i> View
+            </button>
+            <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.6rem; width: 42px; justify-content: center" title="Download PDF" onclick="window.openPdf(${tut.id}, true)">
+              <i data-lucide="download" style="width: 16px"></i>
+            </button>
+          </div>
+        ` : `
+          <div style="display: flex; gap: 0.5rem; flex: 1">
+            <a href="${tut.video_url}" target="_blank" class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem; text-decoration: none; justify-content: center">
+              <i data-lucide="external-link"></i> Watch
+            </a>
+            <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.6rem; width: 42px; justify-content: center" title="Copy Link" onclick="window.copyToClipboard('${escapeHTML(tut.video_url)}', this)">
+              <i data-lucide="copy" style="width: 16px"></i>
+            </button>
+          </div>
+        `}
+        <div style="display: flex; gap: 0.5rem">
+          <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.05); color: var(--text-main); border: 1px solid var(--glass-border); width: 38px; height: 38px; flex-shrink: 0; box-shadow: none" title="Edit" onclick="window.openTutorialModal(${tut.id})">
+            <i data-lucide="edit-3" style="width: 14px"></i>
+          </button>
+          <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 38px; height: 38px; flex-shrink: 0; box-shadow: none" title="Delete" onclick="window.deleteTutorial(${tut.id})">
+            <i data-lucide="trash-2" style="width: 14px"></i>
+          </button>
+        </div>
+      </div>
+    </article>
+  `).join('');
+};
+
+const updateTutorialGrid = () => {
+  const grid = document.getElementById('tutorial-grid');
+  if (!grid) return;
+  grid.innerHTML = renderTutorialGrid();
   lucide.createIcons();
 };
 
@@ -811,15 +883,6 @@ const views = {
   tutorials: () => {
     const query = (window.tutorialSearchQuery || '').toLowerCase();
     const typeFilter = window.tutorialTypeFilter || 'All';
-    const filtered = tutorials.filter(tut => {
-      const matchesSearch = !query || 
-        tut.title.toLowerCase().includes(query) || 
-        (tut.description || '').toLowerCase().includes(query);
-      
-      const matchesType = typeFilter === 'All' || tut.tutorial_type === typeFilter;
-      
-      return matchesSearch && matchesType;
-    });
 
     return `
     <div class="animate-fade-in">
@@ -851,58 +914,12 @@ const views = {
         </div>
       </div>
 
-      <div class="query-grid">
-        ${filtered.length === 0 ? `
-          <div style="grid-column: 1/-1; text-align: center; padding: 4rem; background: var(--card-bg); border-radius: 24px; border: 1px dashed var(--glass-border);">
-            <i data-lucide="book-open" style="width: 48px; height: 48px; color: var(--text-muted); margin-bottom: 1rem"></i>
-            <p style="color: var(--text-muted)">No tutorials found. Add one to get started!</p>
-          </div>
-        ` : filtered.map(tut => `
-          <article class="query-card">
-            <div class="query-card-top" style="min-height: auto; margin-bottom: 1.5rem">
-              <div style="display: flex; gap: 1rem; align-items: flex-start">
-                <div style="width: 42px; height: 42px; background: ${tut.tutorial_type === 'pdf' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(59, 130, 246, 0.1)'}; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid ${tut.tutorial_type === 'pdf' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(59, 130, 246, 0.2)'}">
-                  <i data-lucide="${tut.tutorial_type === 'pdf' ? 'file-text' : 'play-circle'}" style="width: 20px; color: ${tut.tutorial_type === 'pdf' ? '#ef4444' : '#3b82f6'}"></i>
-                </div>
-                <div>
-                  <h2 style="margin-bottom: 0.25rem">${escapeHTML(tut.title)}</h2>
-                  <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4">${escapeHTML(tut.description || 'No description')}</p>
-                </div>
-              </div>
-            </div>
-            
-            <div style="display: flex; gap: 0.75rem; margin-top: auto">
-              ${tut.tutorial_type === 'pdf' ? `
-                <div style="display: flex; gap: 0.5rem; flex: 1">
-                  <button class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem" onclick="window.openPdf(${tut.id})">
-                    <i data-lucide="eye"></i> View
-                  </button>
-                  <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.6rem; width: 42px; justify-content: center" title="Download PDF" onclick="window.openPdf(${tut.id}, true)">
-                    <i data-lucide="download" style="width: 16px"></i>
-                  </button>
-                </div>
-              ` : `
-                <div style="display: flex; gap: 0.5rem; flex: 1">
-                  <a href="${tut.video_url}" target="_blank" class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem; text-decoration: none; justify-content: center">
-                    <i data-lucide="external-link"></i> Watch
-                  </a>
-                  <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.6rem; width: 42px; justify-content: center" title="Copy Link" onclick="window.copyToClipboard('${escapeHTML(tut.video_url)}', this)">
-                    <i data-lucide="copy" style="width: 16px"></i>
-                  </button>
-                </div>
-              `}
-              <div style="display: flex; gap: 0.5rem">
-                <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.05); color: var(--text-main); border: 1px solid var(--glass-border); width: 38px; height: 38px; flex-shrink: 0; box-shadow: none" title="Edit" onclick="window.openTutorialModal(${tut.id})">
-                  <i data-lucide="edit-3" style="width: 14px"></i>
-                </button>
-                <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 38px; height: 38px; flex-shrink: 0; box-shadow: none" title="Delete" onclick="window.deleteTutorial(${tut.id})">
-                  <i data-lucide="trash-2" style="width: 14px"></i>
-                </button>
-              </div>
-            </div>
-          </article>
-        `).join('')}
+      <div class="query-grid" id="tutorial-grid">
+        ${renderTutorialGrid()}
       </div>
+    </div>
+    `;
+  },
     </div>
     `;
   },
@@ -998,12 +1015,7 @@ const switchView = async (viewName) => {
   if (tutorialSearchInput) {
     tutorialSearchInput.oninput = (e) => {
       window.tutorialSearchQuery = e.target.value;
-      switchView('tutorials');
-      const input = document.getElementById('tutorial-search');
-      if (input) {
-        input.focus();
-        input.setSelectionRange(e.target.value.length, e.target.value.length);
-      }
+      updateTutorialGrid();
     };
   }
 
@@ -1011,7 +1023,7 @@ const switchView = async (viewName) => {
   if (tutorialTypeFilter) {
     tutorialTypeFilter.onchange = (e) => {
       window.tutorialTypeFilter = e.target.value;
-      switchView('tutorials');
+      updateTutorialGrid();
     };
   }
 };
