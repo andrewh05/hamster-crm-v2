@@ -11,6 +11,8 @@ let reports = [];
 let querySnippets = [];
 let tutorials = [];
 let currentUser = null;
+window.tutorialSearchQuery = '';
+window.tutorialTypeFilter = 'All';
 let reportCustomerSearchTimer;
 let queriesApiAvailable = true;
 
@@ -808,11 +810,16 @@ const views = {
   },
   tutorials: () => {
     const query = (window.tutorialSearchQuery || '').toLowerCase();
-    const filtered = tutorials.filter(tut => 
-      !query || 
-      tut.title.toLowerCase().includes(query) || 
-      (tut.description || '').toLowerCase().includes(query)
-    );
+    const typeFilter = window.tutorialTypeFilter || 'All';
+    const filtered = tutorials.filter(tut => {
+      const matchesSearch = !query || 
+        tut.title.toLowerCase().includes(query) || 
+        (tut.description || '').toLowerCase().includes(query);
+      
+      const matchesType = typeFilter === 'All' || tut.tutorial_type === typeFilter;
+      
+      return matchesSearch && matchesType;
+    });
 
     return `
     <div class="animate-fade-in">
@@ -827,9 +834,20 @@ const views = {
       </div>
 
       <div class="section-card" style="margin-bottom: 2rem; padding: 1.5rem">
-        <div style="position: relative;">
-          <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
-          <input type="text" id="tutorial-search" placeholder="Search tutorials..." value="${escapeHTML(window.tutorialSearchQuery || '')}" style="padding-left: 40px; width: 100%;">
+        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap">
+          <div style="position: relative; flex: 1; min-width: 250px;">
+            <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+            <input type="text" id="tutorial-search" placeholder="Search tutorials..." value="${escapeHTML(window.tutorialSearchQuery || '')}" style="padding-left: 40px; width: 100%;">
+          </div>
+
+          <div style="display: flex; gap: 0.75rem; align-items: center">
+            <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500">Type:</span>
+            <select id="tutorial-type-filter" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); padding: 0.6rem 1rem; border-radius: 10px; color: white; outline: none; cursor: pointer;">
+              <option value="All" ${typeFilter === 'All' ? 'selected' : ''} style="background: #0d1424">All Types</option>
+              <option value="pdf" ${typeFilter === 'pdf' ? 'selected' : ''} style="background: #0d1424">PDF Guides</option>
+              <option value="video" ${typeFilter === 'video' ? 'selected' : ''} style="background: #0d1424">Video Tutorials</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -986,6 +1004,14 @@ const switchView = async (viewName) => {
         input.focus();
         input.setSelectionRange(e.target.value.length, e.target.value.length);
       }
+    };
+  }
+
+  const tutorialTypeFilter = document.getElementById('tutorial-type-filter');
+  if (tutorialTypeFilter) {
+    tutorialTypeFilter.onchange = (e) => {
+      window.tutorialTypeFilter = e.target.value;
+      switchView('tutorials');
     };
   }
 };
