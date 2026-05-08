@@ -13,6 +13,15 @@ let currentUser = null;
 let reportCustomerSearchTimer;
 let queriesApiAvailable = true;
 let customerSearchTimer;
+let bugSearchTimer;
+
+// Filter State
+window.customerSearchQuery = '';
+window.reportSearchQuery = '';
+window.querySearchQuery = '';
+window.bugSearchQuery = '';
+window.bugStatusFilter = 'All';
+window.bugSeverityFilter = 'All';
 
 // Cache timestamps to prevent redundant fetching
 let lastFetch = {
@@ -368,9 +377,24 @@ const views = {
   `;
   },
   bugs: () => {
+    const query = (window.bugSearchQuery || '').toLowerCase();
+    const statusFilter = window.bugStatusFilter || 'All';
+    const severityFilter = window.bugSeverityFilter || 'All';
+
+    const filtered = bugs.filter(bug => {
+      const matchesQuery = !query || 
+        bug.title.toLowerCase().includes(query) || 
+        (bug.description || '').toLowerCase().includes(query);
+      
+      const matchesStatus = statusFilter === 'All' || bug.status === statusFilter;
+      const matchesSeverity = severityFilter === 'All' || bug.severity === severityFilter;
+      
+      return matchesQuery && matchesStatus && matchesSeverity;
+    });
+
     return `
     <div class="animate-fade-in">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3rem">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem">
         <div>
           <h1 style="font-size: 2.25rem; margin-bottom: 0.5rem">Bug Tracking</h1>
           <p style="color: var(--text-muted)">Monitor and resolve system issues and technical glitches.</p>
@@ -378,6 +402,35 @@ const views = {
         <button class="btn-primary" onclick="window.openBugModal()">
           <i data-lucide="bug"></i> Report New Bug
         </button>
+      </div>
+
+      <div class="section-card" style="margin-bottom: 2rem; padding: 1.5rem">
+        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap">
+          <div style="position: relative; flex: 1; min-width: 250px;">
+            <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+            <input type="text" id="bug-search" placeholder="Search bugs by title or description..." value="${escapeHTML(window.bugSearchQuery)}" style="padding-left: 40px; width: 100%;">
+          </div>
+          
+          <div style="display: flex; gap: 0.75rem; align-items: center">
+            <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500">Status:</span>
+            <select id="bug-status-filter" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); padding: 0.6rem 1rem; border-radius: 10px; color: white; outline: none; cursor: pointer;">
+              <option value="All" ${statusFilter === 'All' ? 'selected' : ''} style="background: #0d1424">All Statuses</option>
+              <option value="Open" ${statusFilter === 'Open' ? 'selected' : ''} style="background: #0d1424">Open</option>
+              <option value="Solved" ${statusFilter === 'Solved' ? 'selected' : ''} style="background: #0d1424">Solved</option>
+            </select>
+          </div>
+
+          <div style="display: flex; gap: 0.75rem; align-items: center">
+            <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500">Severity:</span>
+            <select id="bug-severity-filter" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); padding: 0.6rem 1rem; border-radius: 10px; color: white; outline: none; cursor: pointer;">
+              <option value="All" ${severityFilter === 'All' ? 'selected' : ''} style="background: #0d1424">All Severities</option>
+              <option value="Critical" ${severityFilter === 'Critical' ? 'selected' : ''} style="background: #0d1424">Critical</option>
+              <option value="High" ${severityFilter === 'High' ? 'selected' : ''} style="background: #0d1424">High</option>
+              <option value="Medium" ${severityFilter === 'Medium' ? 'selected' : ''} style="background: #0d1424">Medium</option>
+              <option value="Low" ${severityFilter === 'Low' ? 'selected' : ''} style="background: #0d1424">Low</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <div class="section-card">
@@ -393,14 +446,14 @@ const views = {
             </tr>
           </thead>
           <tbody>
-            ${bugs.length === 0 ? `<tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No bugs reported yet. System is healthy!</td></tr>` : 
-              bugs.map(bug => `
+            ${filtered.length === 0 ? `<tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No matching bugs found.</td></tr>` : 
+              filtered.map(bug => `
               <tr>
                 <td>
-                  <div style="font-weight: 600; margin-bottom: 0.25rem">${bug.title}</div>
-                  <div style="font-size: 0.85rem; color: var(--text-muted); max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${bug.description}</div>
+                  <div style="font-weight: 600; margin-bottom: 0.25rem">${escapeHTML(bug.title)}</div>
+                  <div style="font-size: 0.85rem; color: var(--text-muted); max-width: 400px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHTML(bug.description)}</div>
                 </td>
-                <td><div style="font-size: 0.9rem">${bug.agent_name || 'System'}</div></td>
+                <td><div style="font-size: 0.9rem">${escapeHTML(bug.agent_name || 'System')}</div></td>
                 <td>
                   <span class="severity-badge" style="
                     padding: 4px 10px; 
@@ -696,6 +749,38 @@ const switchView = async (viewName) => {
       switchView('queries');
       document.getElementById('query-search').focus();
       document.getElementById('query-search').setSelectionRange(e.target.value.length, e.target.value.length);
+    };
+  }
+
+  const bugSearchInput = document.getElementById('bug-search');
+  if (bugSearchInput) {
+    bugSearchInput.oninput = (e) => {
+      window.bugSearchQuery = e.target.value;
+      clearTimeout(bugSearchTimer);
+      bugSearchTimer = setTimeout(() => {
+        switchView('bugs');
+        const input = document.getElementById('bug-search');
+        if (input) {
+          input.focus();
+          input.setSelectionRange(e.target.value.length, e.target.value.length);
+        }
+      }, 300);
+    };
+  }
+
+  const bugStatusFilter = document.getElementById('bug-status-filter');
+  if (bugStatusFilter) {
+    bugStatusFilter.onchange = (e) => {
+      window.bugStatusFilter = e.target.value;
+      switchView('bugs');
+    };
+  }
+
+  const bugSeverityFilter = document.getElementById('bug-severity-filter');
+  if (bugSeverityFilter) {
+    bugSeverityFilter.onchange = (e) => {
+      window.bugSeverityFilter = e.target.value;
+      switchView('bugs');
     };
   }
 };
