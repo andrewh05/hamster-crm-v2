@@ -9,6 +9,7 @@ let customers = [];
 let bugs = [];
 let reports = [];
 let querySnippets = [];
+let tutorials = [];
 let currentUser = null;
 let reportCustomerSearchTimer;
 let queriesApiAvailable = true;
@@ -26,7 +27,8 @@ window.bugSeverityFilter = 'All';
 let lastFetch = {
   customers: 0,
   bugs: 0,
-  reports: 0
+  reports: 0,
+  tutorials: 0
 };
 const CACHE_TTL = 30000; // 30 seconds
 
@@ -165,6 +167,17 @@ const fetchReports = async (force = false) => {
       lastFetch.reports = Date.now();
     }
   } catch (err) { console.error("Report Fetch Error:", err); }
+};
+
+const fetchTutorials = async (force = false) => {
+  if (!force && Date.now() - lastFetch.tutorials < CACHE_TTL && tutorials.length > 0) return;
+  try {
+    const res = await fetch(`${API_URL}/tutorials/`);
+    if (res.ok) {
+      tutorials = await res.json();
+      lastFetch.tutorials = Date.now();
+    }
+  } catch (err) { console.error("Tutorial Fetch Error:", err); }
 };
 
 // DOM Elements
@@ -793,6 +806,73 @@ const views = {
     </div>
     `;
   },
+  tutorials: () => {
+    const query = (window.tutorialSearchQuery || '').toLowerCase();
+    const filtered = tutorials.filter(tut => 
+      !query || 
+      tut.title.toLowerCase().includes(query) || 
+      (tut.description || '').toLowerCase().includes(query)
+    );
+
+    return `
+    <div class="animate-fade-in">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem">
+        <div>
+          <h1 style="font-size: 2.25rem; margin-bottom: 0.5rem">Tutorials</h1>
+          <p style="color: var(--text-muted)">Master the platform with these PDF guides and video walkthroughs.</p>
+        </div>
+        <button class="btn-primary" onclick="window.openTutorialModal()">
+          <i data-lucide="plus"></i> Add Tutorial
+        </button>
+      </div>
+
+      <div class="section-card" style="margin-bottom: 2rem; padding: 1.5rem">
+        <div style="position: relative;">
+          <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+          <input type="text" id="tutorial-search" placeholder="Search tutorials..." value="${escapeHTML(window.tutorialSearchQuery || '')}" style="padding-left: 40px; width: 100%;">
+        </div>
+      </div>
+
+      <div class="query-grid">
+        ${filtered.length === 0 ? `
+          <div style="grid-column: 1/-1; text-align: center; padding: 4rem; background: var(--card-bg); border-radius: 24px; border: 1px dashed var(--glass-border);">
+            <i data-lucide="book-open" style="width: 48px; height: 48px; color: var(--text-muted); margin-bottom: 1rem"></i>
+            <p style="color: var(--text-muted)">No tutorials found. Add one to get started!</p>
+          </div>
+        ` : filtered.map(tut => `
+          <article class="query-card">
+            <div class="query-card-top" style="min-height: auto; margin-bottom: 1.5rem">
+              <div style="display: flex; gap: 1rem; align-items: flex-start">
+                <div style="width: 42px; height: 42px; background: ${tut.tutorial_type === 'pdf' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(59, 130, 246, 0.1)'}; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid ${tut.tutorial_type === 'pdf' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(59, 130, 246, 0.2)'}">
+                  <i data-lucide="${tut.tutorial_type === 'pdf' ? 'file-text' : 'play-circle'}" style="width: 20px; color: ${tut.tutorial_type === 'pdf' ? '#ef4444' : '#3b82f6'}"></i>
+                </div>
+                <div>
+                  <h2 style="margin-bottom: 0.25rem">${escapeHTML(tut.title)}</h2>
+                  <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4">${escapeHTML(tut.description || 'No description')}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div style="display: flex; gap: 0.75rem; margin-top: auto">
+              ${tut.tutorial_type === 'pdf' ? `
+                <button class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem" onclick="window.openPdf(${tut.id})">
+                  <i data-lucide="eye"></i> View PDF
+                </button>
+              ` : `
+                <a href="${tut.video_url}" target="_blank" class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem; text-decoration: none; justify-content: center">
+                  <i data-lucide="external-link"></i> Watch Video
+                </a>
+              `}
+              <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 38px; height: 38px; flex-shrink: 0; box-shadow: none" onclick="window.deleteTutorial(${tut.id})">
+                <i data-lucide="trash-2" style="width: 14px"></i>
+              </button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    </div>
+    `;
+  },
   settings: () => `<div class="animate-fade-in"><h1>Settings</h1><p style="color: var(--text-muted)">Platform configuration coming soon...</p></div>`,
 };
 
@@ -811,6 +891,8 @@ const switchView = async (viewName) => {
   } else if (viewName === 'reports') {
     // Reports need customers to show names correctly
     await Promise.all([fetchReports(), fetchCustomers()]);
+  } else if (viewName === 'tutorials') {
+    await fetchTutorials();
   }
 
   viewContainer.innerHTML = views[viewName]();
@@ -876,6 +958,19 @@ const switchView = async (viewName) => {
     bugSeverityFilter.onchange = (e) => {
       window.bugSeverityFilter = e.target.value;
       updateBugTable();
+    };
+  }
+
+  const tutorialSearchInput = document.getElementById('tutorial-search');
+  if (tutorialSearchInput) {
+    tutorialSearchInput.oninput = (e) => {
+      window.tutorialSearchQuery = e.target.value;
+      switchView('tutorials');
+      const input = document.getElementById('tutorial-search');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(e.target.value.length, e.target.value.length);
+      }
     };
   }
 };
@@ -1425,11 +1520,14 @@ window.addAnyDeskInput = (value = '') => {
   div.className = 'anydesk-input-row';
   div.style.display = 'flex';
   div.style.gap = '0.5rem';
-  div.style.marginBottom = '0.5rem';
+  div.style.alignItems = 'center';
   div.innerHTML = `
-    <input type="text" class="adv-anydesk-val" value="${value}" placeholder="AnyDesk ID" style="flex: 1">
-    <button type="button" class="btn-primary" style="background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.2); width: 38px; height: 38px; padding: 0;" onclick="this.parentElement.remove()">
-      <i data-lucide="x" style="width: 14px"></i>
+    <div style="position: relative; flex: 1">
+      <i data-lucide="hash" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); width: 16px; color: var(--text-muted)"></i>
+      <input type="text" class="adv-anydesk-val" value="${value}" placeholder="AnyDesk ID" style="padding-left: 2.75rem; width: 100%">
+    </div>
+    <button type="button" class="btn-primary" style="background: rgba(239,68,68,0.08); color: #ef4444; border: 1px solid rgba(239,68,68,0.15); width: 42px; height: 42px; padding: 0; justify-content: center; box-shadow: none" onclick="this.parentElement.remove()">
+      <i data-lucide="trash-2" style="width: 16px"></i>
     </button>
   `;
   container.appendChild(div);
@@ -1475,6 +1573,85 @@ document.getElementById('close-adv-modal').onclick = () => {
 
 // Set default user for auto-login
 currentUser = { username: 'andrew', full_name: 'Andrew Pos' };
+
+// Tutorial Handlers
+window.openTutorialModal = () => {
+  const modal = document.getElementById('tutorial-modal-overlay');
+  const form = document.getElementById('tutorial-form');
+  form.reset();
+  document.getElementById('tut-pdf-section').style.display = 'block';
+  document.getElementById('tut-video-section').style.display = 'none';
+  modal.style.display = 'flex';
+  lucide.createIcons();
+};
+
+window.openPdf = (id) => {
+  window.open(`${API_URL}/tutorials/${id}/pdf`, '_blank');
+};
+
+window.deleteTutorial = async (id) => {
+  if (!confirm('Delete this tutorial?')) return;
+  try {
+    const res = await fetch(`${API_URL}/tutorials/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      await fetchTutorials(true);
+      switchView('tutorials');
+    }
+  } catch (err) { console.error("Delete Tutorial Error:", err); }
+};
+
+document.getElementById('close-tutorial-modal').onclick = () => {
+  document.getElementById('tutorial-modal-overlay').style.display = 'none';
+};
+
+document.querySelectorAll('input[name="tut-type"]').forEach(input => {
+  input.onchange = (e) => {
+    const isPdf = e.target.value === 'pdf';
+    document.getElementById('tut-pdf-section').style.display = isPdf ? 'block' : 'none';
+    document.getElementById('tut-video-section').style.display = isPdf ? 'none' : 'block';
+  };
+});
+
+document.getElementById('tutorial-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const submitButton = form.querySelector('button[type="submit"]');
+  const type = form.querySelector('input[name="tut-type"]:checked').value;
+  
+  const payload = new FormData();
+  payload.append('title', document.getElementById('tut-title').value.trim());
+  payload.append('description', document.getElementById('tut-desc').value.trim());
+  payload.append('tutorial_type', type);
+  
+  if (type === 'pdf') {
+    const fileInput = document.getElementById('tut-file');
+    if (fileInput.files.length > 0) {
+      payload.append('file', fileInput.files[0]);
+    }
+  } else {
+    payload.append('video_url', document.getElementById('tut-video-url').value.trim());
+  }
+
+  try {
+    submitButton.disabled = true;
+    submitButton.innerText = 'Saving...';
+    const res = await fetch(`${API_URL}/tutorials/`, {
+      method: 'POST',
+      body: payload
+    });
+    if (res.ok) {
+      await fetchTutorials(true);
+      document.getElementById('tutorial-modal-overlay').style.display = 'none';
+      switchView('tutorials');
+    }
+  } catch (err) {
+    console.error("Save Tutorial Error:", err);
+    alert('Failed to save tutorial.');
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerText = 'Save Tutorial';
+  }
+};
 
 // Start App: Start at dashboard, which will only fetch customers
 await loadQueries();

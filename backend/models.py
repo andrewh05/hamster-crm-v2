@@ -76,3 +76,13 @@ class User(Base):
     username = Column(String(50), unique=True, index=True)
     password = Column(String(255))
     full_name = Column(String(100))
+
+class Tutorial(Base):
+    __tablename__ = "tutorials"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    title = Column(String(255), nullable=False)
+    description = Column(Text)
+    tutorial_type = Column(String(50), nullable=False) # 'pdf' or 'video'
+    content = Column(LONGBLOB) # For PDF data
+    video_url = Column(String(500)) # For video link
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)

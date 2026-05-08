@@ -79,3 +79,19 @@ class QuerySnippet(QuerySnippetBase):
 
     class Config:
         from_attributes = True
+
+class TutorialBase(BaseModel):
+    title: str
+    description: Optional[str] = None
+    tutorial_type: str # 'pdf' or 'video'
+    video_url: Optional[str] = None
+
+class TutorialCreate(TutorialBase):
+    pass
+
+class Tutorial(TutorialBase):
+    id: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

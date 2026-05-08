@@ -93,27 +93,48 @@
 
   <div class="modal-overlay" id="advanced-modal-overlay">
     <div class="modal" style="max-width: 500px">
-      <h2 id="adv-modal-title">Advanced Info</h2>
-      <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Configure technical connection details for this customer.</p>
+      <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem">
+        <div style="width: 50px; height: 50px; background: rgba(16, 185, 129, 0.1); border-radius: 14px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(16, 185, 129, 0.2)">
+          <i data-lucide="settings-2" style="width: 24px; color: var(--primary)"></i>
+        </div>
+        <div>
+          <h2 id="adv-modal-title" style="margin-bottom: 0.25rem">Advanced Info</h2>
+          <p style="color: var(--text-muted); font-size: 0.85rem">Configure technical connection details for this customer.</p>
+        </div>
+      </div>
       
       <form id="advanced-form">
         <div class="form-group">
           <label>Telegram Username</label>
-          <input type="text" id="adv-telegram" placeholder="@username">
+          <div style="position: relative">
+            <i data-lucide="send" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+            <input type="text" id="adv-telegram" placeholder="@username" style="padding-left: 3rem">
+          </div>
         </div>
         <div class="form-group">
           <label>Telegram Chat ID</label>
-          <input type="text" id="adv-chatid" placeholder="123456789">
+          <div style="position: relative">
+            <i data-lucide="message-square" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+            <input type="text" id="adv-chatid" placeholder="123456789" style="padding-left: 3rem">
+          </div>
         </div>
         <div class="form-group">
           <label>Web-App Password</label>
-          <input type="text" id="adv-webpass" placeholder="12345678">
+          <div style="position: relative">
+            <i data-lucide="key-round" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+            <input type="text" id="adv-webpass" placeholder="12345678" style="padding-left: 3rem">
+          </div>
         </div>
 
         <div class="form-group">
-          <label style="display: flex; justify-content: space-between; align-items: center">
-            AnyDesk ID(s)
-            <button type="button" class="copy-btn" id="add-anydesk-btn" style="color: var(--primary); font-size: 0.8rem">+ Add ID</button>
+          <label style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem">
+            <span style="display: flex; align-items: center; gap: 0.5rem">
+              <i data-lucide="monitor" style="width: 16px; color: var(--text-muted)"></i>
+              AnyDesk ID(s)
+            </span>
+            <button type="button" class="btn-primary" id="add-anydesk-btn" style="background: rgba(16, 185, 129, 0.1); color: var(--primary); font-size: 0.75rem; padding: 0.4rem 0.8rem; box-shadow: none; border: 1px solid rgba(16, 185, 129, 0.2)">
+              <i data-lucide="plus" style="width: 14px"></i> Add ID
+            </button>
           </label>
           <div id="anydesk-list" style="display: flex; flex-direction: column; gap: 0.75rem">
             <!-- AnyDesk inputs will be injected here -->
@@ -121,8 +142,12 @@
         </div>
         
         <div style="display: flex; gap: 1rem; margin-top: 2rem">
-          <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-adv-modal">Cancel</button>
-          <button type="submit" class="btn-primary" style="flex: 1">Save Changes</button>
+          <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-adv-modal">
+            <i data-lucide="x" style="width: 16px"></i> Cancel
+          </button>
+          <button type="submit" class="btn-primary" style="flex: 1; justify-content: center">
+            <i data-lucide="check-circle" style="width: 18px"></i> Save Changes
+          </button>
         </div>
       </form>
     </div>
@@ -206,6 +231,12 @@
               <a href="#" class="nav-link" data-view="queries">
                 <i data-lucide="database"></i>
                 <span>Queries</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="#" class="nav-link" data-view="tutorials">
+                <i data-lucide="book-open"></i>
+                <span>Tutorials</span>
               </a>
             </li>
             <li class="nav-item">
@@ -333,6 +364,51 @@
           <div style="display: flex; gap: 1rem; margin-top: 2rem">
             <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-query-modal">Cancel</button>
             <button type="submit" class="btn-primary" style="flex: 1">Save Query</button>
+          </div>
+        </form>
+      </div>
+    <!-- Tutorial Modal -->
+    <div class="modal-overlay" id="tutorial-modal-overlay">
+      <div class="modal">
+        <h2>Add New Tutorial</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Upload a PDF guide or share a video tutorial link.</p>
+
+        <form id="tutorial-form">
+          <div class="form-group">
+            <label>Tutorial Title</label>
+            <input type="text" id="tut-title" placeholder="e.g. How to use Hamster CRM" required>
+          </div>
+
+          <div class="form-group">
+            <label>Description</label>
+            <textarea id="tut-desc" class="text-area" placeholder="Briefly describe what this tutorial covers..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label>Tutorial Type</label>
+            <div style="display: flex; gap: 1rem; margin-top: 0.5rem">
+              <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; color: white">
+                <input type="radio" name="tut-type" value="pdf" checked style="width: auto"> PDF Document
+              </label>
+              <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; color: white">
+                <input type="radio" name="tut-type" value="video" style="width: auto"> Video Link
+              </label>
+            </div>
+          </div>
+
+          <div id="tut-pdf-section" class="form-group">
+            <label>PDF File</label>
+            <input type="file" id="tut-file" accept="application/pdf">
+          </div>
+
+          <div id="tut-video-section" class="form-group" style="display: none">
+            <label>Video URL (YouTube/Vimeo)</label>
+            <input type="text" id="tut-video-url" placeholder="https://youtube.com/...">
+          </div>
+
+          <div style="display: flex; gap: 1rem; margin-top: 2rem">
+            <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-tutorial-modal">Cancel</button>
+            <button type="submit" class="btn-primary" style="flex: 1">Save Tutorial</button>
           </div>
         </form>
       </div>

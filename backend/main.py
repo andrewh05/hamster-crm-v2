@@ -335,6 +335,58 @@ def delete_query(query_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Query deleted"}
 
+# --- Tutorial Endpoints ---
+
+@app.get("/tutorials/", response_model=List[schemas.Tutorial])
+def get_tutorials(db: Session = Depends(get_db)):
+    return db.query(models.Tutorial).order_by(models.Tutorial.created_at.desc()).all()
+
+@app.post("/tutorials/", response_model=schemas.Tutorial)
+async def create_tutorial(
+    title: str = Form(...),
+    description: str = Form(""),
+    tutorial_type: str = Form(...), # 'pdf' or 'video'
+    video_url: Optional[str] = Form(None),
+    file: Optional[UploadFile] = File(None),
+    db: Session = Depends(get_db),
+):
+    content = None
+    if tutorial_type == "pdf" and file:
+        content = await file.read()
+    
+    db_tutorial = models.Tutorial(
+        title=title,
+        description=description,
+        tutorial_type=tutorial_type,
+        video_url=video_url,
+        content=content
+    )
+    db.add(db_tutorial)
+    db.commit()
+    db.refresh(db_tutorial)
+    return db_tutorial
+
+@app.get("/tutorials/{tutorial_id}/pdf")
+def get_tutorial_pdf(tutorial_id: int, db: Session = Depends(get_db)):
+    tutorial = db.query(models.Tutorial).filter(models.Tutorial.id == tutorial_id).first()
+    if not tutorial or not tutorial.content:
+        raise HTTPException(status_code=404, detail="PDF not found")
+    
+    return Response(
+        content=tutorial.content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{tutorial.title}.pdf"'}
+    )
+
+@app.delete("/tutorials/{tutorial_id}")
+def delete_tutorial(tutorial_id: int, db: Session = Depends(get_db)):
+    db_tutorial = db.query(models.Tutorial).filter(models.Tutorial.id == tutorial_id).first()
+    if not db_tutorial:
+        raise HTTPException(status_code=404, detail="Tutorial not found")
+    db.delete(db_tutorial)
+    db.commit()
+    return {"message": "Tutorial deleted"}
+
 if __name__ == "__main__":
     import uvicorn
     # Initialize database only once in the main process
