@@ -426,6 +426,7 @@ def get_data_entries(db: Session = Depends(get_db)):
 async def create_data_entry(
     customer_name: str = Form(...),
     agent_assigned: str = Form(...),
+    contact_number: Optional[str] = Form(None),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
@@ -436,6 +437,7 @@ async def create_data_entry(
     db_entry = models.DataEntry(
         customer_name=customer_name,
         agent_assigned=agent_assigned,
+        contact_number=contact_number,
         status="Pending",
         initial_file_data=content,
         initial_filename=file.filename,

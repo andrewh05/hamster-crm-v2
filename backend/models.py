@@ -103,3 +103,4 @@ class DataEntry(Base):
     system_tested = Column(Integer, default=0) # 0 or 1
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     due_date = Column(DateTime)
+    contact_number = Column(String(50))

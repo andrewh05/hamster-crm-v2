@@ -969,6 +969,9 @@ const views = {
           const isOverdue = de.status !== 'Finished' && new Date(de.due_date) < new Date();
           const statusColor = de.status === 'Finished' ? '#10b981' : de.status === 'Returned' ? '#ef4444' : '#3b82f6';
           
+          // Look up customer data
+          const cust = customers.find(c => c.name === de.customer_name);
+          
           return `
             <article class="section-card" style="padding: 1.75rem; display: flex; flex-direction: column; gap: 1.5rem; position: relative; overflow: hidden">
               <!-- Status Glow -->
@@ -976,15 +979,32 @@ const views = {
               
               <div style="display: flex; justify-content: space-between; align-items: flex-start">
                 <div>
-                  <h3 style="font-size: 1.25rem; margin-bottom: 0.25rem; color: #fff">${escapeHTML(de.customer_name)}</h3>
+                  <h3 style="font-size: 1.25rem; margin-bottom: 0.5rem; color: #fff">${escapeHTML(de.customer_name)}</h3>
+                  ${cust ? `
+                    <div style="display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1rem; margin-bottom: 0.75rem">
+                      <div style="color: var(--text-muted); font-size: 0.75rem"><i data-lucide="mail" style="width: 12px"></i> Email:</div>
+                      <div style="font-size: 0.75rem">${escapeHTML(cust.email || '-')}</div>
+                      <div style="color: var(--text-muted); font-size: 0.75rem"><i data-lucide="building" style="width: 12px"></i> Company:</div>
+                      <div style="font-size: 0.75rem">${escapeHTML(cust.company || '-')}</div>
+                      <div style="color: var(--text-muted); font-size: 0.75rem"><i data-lucide="phone" style="width: 12px"></i> Phone:</div>
+                      <div style="font-size: 0.75rem">${escapeHTML(cust.phone || '-')}</div>
+                    </div>
+                  ` : ''}
                   <div style="font-size: 0.75rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.4rem">
                     <i data-lucide="calendar" style="width: 12px"></i>
                     Created ${formatDateTime(de.created_at)}
                   </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 0.5rem; background: ${statusColor}10; padding: 0.4rem 0.8rem; border-radius: 50px; border: 1px solid ${statusColor}20">
-                  <span style="width: 6px; height: 6px; border-radius: 50%; background: ${statusColor}; box-shadow: 0 0 10px ${statusColor}"></span>
-                  <span style="font-size: 0.75rem; font-weight: 700; color: ${statusColor}; text-transform: uppercase; letter-spacing: 0.05em">${de.status}</span>
+                <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.75rem">
+                  <div style="display: flex; align-items: center; gap: 0.5rem; background: ${statusColor}10; padding: 0.4rem 0.8rem; border-radius: 50px; border: 1px solid ${statusColor}20">
+                    <span style="width: 6px; height: 6px; border-radius: 50%; background: ${statusColor}; box-shadow: 0 0 10px ${statusColor}"></span>
+                    <span style="font-size: 0.75rem; font-weight: 700; color: ${statusColor}; text-transform: uppercase; letter-spacing: 0.05em">${de.status}</span>
+                  </div>
+                  ${de.contact_number ? `
+                    <div style="background: rgba(6, 182, 212, 0.1); color: var(--secondary); padding: 0.4rem 0.8rem; border-radius: 10px; font-size: 0.75rem; font-weight: 600; border: 1px solid rgba(6, 182, 212, 0.2)">
+                      <i data-lucide="user-plus" style="width: 12px; margin-right: 4px"></i> Contactor: ${escapeHTML(de.contact_number)}
+                    </div>
+                  ` : ''}
                 </div>
               </div>
 
@@ -1954,6 +1974,7 @@ document.getElementById('data-entry-add-form').onsubmit = async (e) => {
   const payload = new FormData();
   payload.append('customer_name', document.getElementById('de-customer-name').value.trim());
   payload.append('agent_assigned', getCurrentAgent());
+  payload.append('contact_number', document.getElementById('de-contact-number').value.trim());
   payload.append('file', document.getElementById('de-initial-file').files[0]);
 
   try {

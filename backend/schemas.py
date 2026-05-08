@@ -103,6 +103,7 @@ class DataEntryBase(BaseModel):
     status: str = "Pending"
     system_tested: int = 0
     due_date: Optional[datetime] = None
+    contact_number: Optional[str] = None
 
 class DataEntryCreate(DataEntryBase):
     pass
