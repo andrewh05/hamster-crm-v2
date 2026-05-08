@@ -955,9 +955,22 @@ const views = {
           <h1 style="font-size: 2.25rem; margin-bottom: 0.5rem; letter-spacing: -0.02em">Data Entry Queue</h1>
           <p style="color: var(--text-muted); font-size: 0.95rem">Efficiently manage and track customer data processing tasks.</p>
         </div>
-        <button class="btn-primary" onclick="window.openDataEntryAddModal()" style="padding: 0.8rem 1.5rem">
-          <i data-lucide="plus-circle"></i> New Assignment
-        </button>
+        <div style="display: flex; gap: 0.75rem; align-items: center">
+          <div style="position: relative">
+            <i data-lucide="search" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+            <input type="text" id="de-main-search" placeholder="Search tasks..." style="padding-left: 2.75rem; width: 300px; height: 42px; background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 12px; color: #fff; font-size: 0.9rem">
+          </div>
+          <button class="btn-primary" onclick="window.openDataEntryAddModal()" style="padding: 0 1.5rem; height: 42px">
+            <i data-lucide="plus-circle"></i> New Assignment
+          </button>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem">
+        <button class="de-category-btn active" data-category="all" onclick="window.setDataEntryFilter('all')">All Tasks</button>
+        <button class="de-category-btn" data-category="returned" onclick="window.setDataEntryFilter('returned')">Returned</button>
+        <button class="de-category-btn" data-category="overdue" onclick="window.setDataEntryFilter('overdue')">Overdue</button>
+        <button class="de-category-btn" data-category="finished" onclick="window.setDataEntryFilter('finished')">Finished</button>
       </div>
 
       <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2.5rem">
@@ -1000,18 +1013,41 @@ const views = {
       </div>
 
       <div style="display: flex; flex-direction: column; gap: 0.75rem">
-        ${dataEntries.length === 0 ? `
-          <div style="text-align: center; padding: 5rem; background: var(--card-bg); border-radius: 30px; border: 1px dashed var(--glass-border)">
-            <i data-lucide="inbox" style="width: 50px; height: 50px; color: var(--text-muted); margin-bottom: 1.5rem"></i>
-            <p style="color: var(--text-muted); font-size: 1.1rem">The queue is currently empty.</p>
-          </div>
-        ` : dataEntries.map(de => {
-          const isOverdue = de.status !== 'Finished' && new Date(de.due_date) < new Date();
-          const statusColor = de.status === 'Finished' ? '#10b981' : de.status === 'Returned' ? '#ef4444' : '#3b82f6';
-          const cust = customers.find(c => c.name === de.customer_name);
-          
-          return `
-            <article class="section-card" onclick="window.openDataEntryDetailsModal(${de.id})" style="padding: 1.25rem 1.75rem; display: grid; grid-template-columns: 2fr 1.5fr 1fr 1fr 1fr auto; align-items: center; gap: 2rem; position: relative; cursor: pointer; transition: all 0.2s ease">
+        ${(() => {
+          const filtered = dataEntries.filter(de => {
+            const matchesSearch = de.customer_name.toLowerCase().includes(window.dataEntrySearchQuery.toLowerCase());
+            const isOverdue = de.status !== 'Finished' && new Date(de.due_date) < new Date();
+            
+            if (window.dataEntryFilter === 'returned') return matchesSearch && de.status === 'Returned';
+            if (window.dataEntryFilter === 'overdue') return matchesSearch && isOverdue;
+            if (window.dataEntryFilter === 'finished') return matchesSearch && de.status === 'Finished';
+            return matchesSearch;
+          }).sort((a, b) => {
+            const getPriority = (de) => {
+              if (de.status === 'Returned') return 0;
+              if (de.status !== 'Finished' && new Date(de.due_date) < new Date()) return 1;
+              if (de.status === 'Pending') return 2;
+              return 3;
+            };
+            return getPriority(a) - getPriority(b);
+          });
+
+          if (filtered.length === 0) {
+            return `
+              <div style="text-align: center; padding: 5rem; background: var(--card-bg); border-radius: 30px; border: 1px dashed var(--glass-border)">
+                <i data-lucide="search" style="width: 50px; height: 50px; color: var(--text-muted); margin-bottom: 1.5rem"></i>
+                <p style="color: var(--text-muted); font-size: 1.1rem">No tasks found matching your criteria.</p>
+              </div>
+            `;
+          }
+
+          return filtered.map(de => {
+            const isOverdue = de.status !== 'Finished' && new Date(de.due_date) < new Date();
+            const statusColor = de.status === 'Finished' ? '#10b981' : de.status === 'Returned' ? '#ef4444' : '#3b82f6';
+            const cust = customers.find(c => c.name === de.customer_name);
+            
+            return `
+              <article class="section-card" onclick="window.openDataEntryDetailsModal(${de.id})" style="padding: 1.25rem 1.75rem; display: grid; grid-template-columns: 2fr 1.5fr 1fr 1fr 1fr auto; align-items: center; gap: 2rem; position: relative; cursor: pointer; transition: all 0.2s ease">
               <!-- Left: Customer Info -->
               <div style="display: flex; align-items: center; gap: 1.25rem; min-width: 0">
                 <div style="width: 48px; height: 48px; background: ${statusColor}15; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; position: relative">
@@ -1074,9 +1110,6 @@ const views = {
 
               <!-- Actions -->
               <div style="display: flex; gap: 0.6rem; justify-content: flex-end" onclick="event.stopPropagation()">
-                <button class="action-plus-btn" style="background: ${de.system_tested ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.03)'}; color: ${de.system_tested ? '#10b981' : 'var(--text-muted)'}; border: 1px solid ${de.system_tested ? 'rgba(16, 185, 129, 0.3)' : 'var(--glass-border)'}; width: 42px; height: 42px; border-radius: 12px" title="System Tested" onclick="window.toggleDataEntryTested(${de.id})">
-                  <i data-lucide="shield-check" style="width: 20px"></i>
-                </button>
                 ${de.status !== 'Finished' ? `
                   <button class="btn-primary" style="padding: 0 1.25rem; height: 42px; font-size: 0.85rem; font-weight: 700" onclick="window.openDataEntryFinishModal(${de.id})">Finish Task</button>
                 ` : ''}
@@ -1088,8 +1121,8 @@ const views = {
                 </button>
               </div>
             </article>
-          `;
-        }).join('')}
+          `).join('');
+        })()}
       </div>
     </div>
     `;
@@ -1902,6 +1935,19 @@ document.getElementById('tutorial-form').onsubmit = async (e) => {
 };
 
 // Data Entry Handlers
+window.dataEntryFilter = 'all';
+window.dataEntrySearchQuery = '';
+
+window.setDataEntryFilter = (category) => {
+  window.dataEntryFilter = category;
+  switchView('data-entry');
+};
+
+window.handleDataEntryMainSearch = (e) => {
+  window.dataEntrySearchQuery = e.target.value;
+  switchView('data-entry');
+};
+
 window.openDataEntryAddModal = async () => {
   const form = document.getElementById('data-entry-add-form');
   form.reset();
@@ -2199,7 +2245,18 @@ setInterval(async () => {
   }
 }, 60000);
 
-// Start App: Start at dashboard, which will only fetch customers
+// Start App
 await loadQueries();
-await fetchDataEntries(); // Initial fetch for notification badge
+await fetchDataEntries();
 switchView('dashboard');
+
+// Attach Data Entry listeners after view switch if needed, 
+// but better to do it in switchView or here if they exist globally
+if (document.getElementById('de-main-search')) {
+  document.getElementById('de-main-search').oninput = window.handleDataEntryMainSearch;
+  document.getElementById('de-main-search').value = window.dataEntrySearchQuery;
+}
+
+document.querySelectorAll('.de-category-btn').forEach(btn => {
+  btn.classList.toggle('active', btn.dataset.category === window.dataEntryFilter);
+});
