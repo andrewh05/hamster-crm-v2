@@ -191,6 +191,38 @@ const renderQueryCard = (query) => {
   `;
 };
 
+const getFilteredQuerySnippets = (query = '') => {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (!normalizedQuery) return querySnippets;
+
+  return querySnippets.filter((snippet) => (
+    [snippet.title, snippet.description, snippet.sql]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(normalizedQuery)
+  ));
+};
+
+const renderQueryGrid = (query = '') => {
+  const filtered = getFilteredQuerySnippets(query);
+
+  return filtered.length === 0 ? `
+    <div class="query-empty">
+      <i data-lucide="database"></i>
+      <span>No queries found.</span>
+    </div>
+  ` : filtered.map(renderQueryCard).join('');
+};
+
+const updateQueryGrid = () => {
+  const queryGrid = document.getElementById('query-grid');
+  if (!queryGrid) return;
+
+  queryGrid.innerHTML = renderQueryGrid(window.querySearchQuery || '');
+  lucide.createIcons();
+};
+
 // Views
 const views = {
   dashboard: () => {
@@ -582,15 +614,6 @@ const views = {
   },
   queries: () => {
     const query = window.querySearchQuery || '';
-    const normalizedQuery = query.trim().toLowerCase();
-    const filtered = querySnippets.filter((snippet) => {
-      if (!normalizedQuery) return true;
-      return [snippet.title, snippet.description, snippet.sql]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(normalizedQuery);
-    });
 
     return `
     <div class="animate-fade-in">
@@ -610,14 +633,7 @@ const views = {
         </div>
       </div>
 
-      <div class="query-grid">
-        ${filtered.length === 0 ? `
-          <div class="query-empty">
-            <i data-lucide="database"></i>
-            <span>No queries found.</span>
-          </div>
-        ` : filtered.map(renderQueryCard).join('')}
-      </div>
+      <div class="query-grid" id="query-grid">${renderQueryGrid(query)}</div>
     </div>
     `;
   },
@@ -693,9 +709,7 @@ const switchView = async (viewName) => {
   if (querySearchInput) {
     querySearchInput.oninput = (e) => {
       window.querySearchQuery = e.target.value;
-      switchView('queries');
-      document.getElementById('query-search').focus();
-      document.getElementById('query-search').setSelectionRange(e.target.value.length, e.target.value.length);
+      updateQueryGrid();
     };
   }
 };
