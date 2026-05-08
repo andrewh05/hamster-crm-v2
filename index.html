@@ -480,6 +480,26 @@
       </div>
     </div>
 
+    <!-- Data Entry Details Modal -->
+    <div class="modal-overlay" id="data-entry-details-modal">
+      <div class="modal" style="max-width: 650px">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem">
+          <h2>Task Details</h2>
+          <button type="button" class="action-plus-btn" style="background: transparent; border: 1px solid var(--glass-border); color: var(--text-muted)" id="close-de-details-modal">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <div id="de-details-content" style="display: flex; flex-direction: column; gap: 1.5rem">
+          <!-- Content injected via JS -->
+        </div>
+
+        <div style="display: flex; gap: 1rem; margin-top: 2.5rem">
+          <button type="button" class="btn-primary" style="flex: 1" id="de-details-close-btn">Close Details</button>
+        </div>
+      </div>
+    </div>
+
   <script type="module" src="/src/main.js"></script>
     <script>
       // Initialize Lucide icons

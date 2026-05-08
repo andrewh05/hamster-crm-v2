@@ -972,7 +972,7 @@ const views = {
           const cust = customers.find(c => c.name === de.customer_name);
           
           return `
-            <article class="section-card" style="padding: 1rem 1.5rem; display: grid; grid-template-columns: 2fr 1fr 1.5fr 1.5fr 1.5fr auto; align-items: center; gap: 1.5rem; position: relative">
+            <article class="section-card" onclick="window.openDataEntryDetailsModal(${de.id})" style="padding: 1rem 1.5rem; display: grid; grid-template-columns: 2fr 1fr 1.5fr 1.5fr 1.5fr auto; align-items: center; gap: 1.5rem; position: relative; cursor: pointer; transition: transform 0.2s ease">
               <div style="display: flex; align-items: center; gap: 1rem; min-width: 0">
                 <div style="width: 40px; height: 40px; background: ${statusColor}15; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
                   <i data-lucide="user" style="width: 20px; color: ${statusColor}"></i>
@@ -998,7 +998,7 @@ const views = {
                 </div>
               </div>
 
-              <div style="display: flex; gap: 0.5rem">
+              <div style="display: flex; gap: 0.5rem" onclick="event.stopPropagation()">
                 <button class="action-plus-btn" style="width: 34px; height: 34px; background: rgba(255,255,255,0.05); border-radius: 10px" title="Download Initial File" onclick="window.downloadDataEntryFile(${de.id}, 'initial')">
                   <i data-lucide="file-down" style="width: 16px"></i>
                 </button>
@@ -1019,7 +1019,7 @@ const views = {
                 <div style="font-size: 0.75rem; color: var(--text-muted)">Agents</div>
               </div>
 
-              <div style="display: flex; gap: 0.5rem; justify-content: flex-end">
+              <div style="display: flex; gap: 0.5rem; justify-content: flex-end" onclick="event.stopPropagation()">
                 <button class="action-plus-btn" style="background: ${de.system_tested ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.03)'}; color: ${de.system_tested ? '#10b981' : 'var(--text-muted)'}; border: 1px solid ${de.system_tested ? 'rgba(16, 185, 129, 0.3)' : 'var(--glass-border)'}; width: 38px; height: 38px; border-radius: 10px" title="System Tested" onclick="window.toggleDataEntryTested(${de.id})">
                   <i data-lucide="shield-check" style="width: 18px"></i>
                 </button>
@@ -1909,6 +1909,126 @@ window.selectDataEntryCustomer = (id) => {
   `;
   document.getElementById('de-customer-matches').innerHTML = '';
   lucide.createIcons();
+};
+
+window.openDataEntryDetailsModal = (id) => {
+  const de = dataEntries.find(item => String(item.id) === String(id));
+  if (!de) return;
+
+  const cust = customers.find(c => c.name === de.customer_name);
+  const statusColor = de.status === 'Finished' ? '#10b981' : de.status === 'Returned' ? '#ef4444' : '#3b82f6';
+  
+  const content = document.getElementById('de-details-content');
+  content.innerHTML = `
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem">
+      <div>
+        <h4 style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; margin-bottom: 1rem">Customer Information</h4>
+        <div style="display: flex; flex-direction: column; gap: 0.75rem">
+          <div>
+            <div style="font-size: 1.1rem; font-weight: 700; color: #fff">${escapeHTML(de.customer_name)}</div>
+            <div style="color: var(--secondary); font-weight: 600">${escapeHTML(cust?.company || 'No Company')}</div>
+          </div>
+          ${cust ? `
+            <div style="font-size: 0.9rem; color: var(--text-muted)">
+              <div><i data-lucide="mail" style="width: 14px"></i> ${escapeHTML(cust.email || '-')}</div>
+              <div><i data-lucide="phone" style="width: 14px"></i> ${escapeHTML(cust.phone || '-')}</div>
+              <div><i data-lucide="map-pin" style="width: 14px"></i> ${escapeHTML(cust.location || '-')}</div>
+            </div>
+          ` : '<p style="font-size: 0.85rem; color: var(--text-muted)">Extended customer data not available.</p>'}
+          ${de.contact_number ? `
+            <div style="margin-top: 0.5rem; padding: 0.75rem; background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.2); border-radius: 12px">
+              <div style="font-size: 0.7rem; color: var(--secondary); text-transform: uppercase; margin-bottom: 0.2rem">Contactor Number</div>
+              <div style="font-weight: 700; color: #fff">${escapeHTML(de.contact_number)}</div>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+
+      <div>
+        <h4 style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; margin-bottom: 1rem">Task Status</h4>
+        <div style="display: flex; flex-direction: column; gap: 1rem">
+          <div style="display: flex; align-items: center; gap: 0.75rem; background: ${statusColor}10; padding: 0.75rem 1rem; border-radius: 12px; border: 1px solid ${statusColor}20">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: ${statusColor}; box-shadow: 0 0 10px ${statusColor}"></span>
+            <span style="font-size: 0.9rem; font-weight: 800; color: ${statusColor}; text-transform: uppercase; letter-spacing: 0.05em">${de.status}</span>
+          </div>
+          
+          <div style="background: var(--card-bg); padding: 1rem; border-radius: 12px; border: 1px solid var(--glass-border)">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem">
+              <span style="color: var(--text-muted); font-size: 0.8rem">Created:</span>
+              <span style="font-size: 0.8rem">${formatDateTime(de.created_at)}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between">
+              <span style="color: var(--text-muted); font-size: 0.8rem">Deadline:</span>
+              <span style="font-size: 0.8rem; font-weight: 700; color: ${new Date(de.due_date) < new Date() ? '#ef4444' : '#fff'}">${formatDateTime(de.due_date)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h4 style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; margin-bottom: 1rem">File Management</h4>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem">
+        <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 16px; border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between">
+          <div>
+            <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase">Initial Upload</div>
+            <div style="font-size: 0.85rem; font-weight: 600; color: #fff; max-width: 150px; overflow: hidden; text-overflow: ellipsis">${escapeHTML(de.initial_filename || 'source.file')}</div>
+          </div>
+          <button class="action-plus-btn" onclick="window.downloadDataEntryFile(${de.id}, 'initial')" style="width: 40px; height: 40px; background: var(--secondary); color: white">
+            <i data-lucide="download"></i>
+          </button>
+        </div>
+
+        <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 16px; border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between">
+          <div>
+            <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase">Final Result</div>
+            <div style="font-size: 0.85rem; font-weight: 600; color: ${de.final_filename ? '#10b981' : 'var(--text-muted)'}; max-width: 150px; overflow: hidden; text-overflow: ellipsis">${de.final_filename ? escapeHTML(de.final_filename) : 'Not completed'}</div>
+          </div>
+          ${de.final_filename ? `
+            <button class="action-plus-btn" onclick="window.downloadDataEntryFile(${de.id}, 'final')" style="width: 40px; height: 40px; background: #10b981; color: white">
+              <i data-lucide="file-check"></i>
+            </button>
+          ` : `
+            <div style="width: 40px; height: 40px; background: rgba(255,255,255,0.05); border-radius: 10px; display: flex; align-items: center; justify-content: center">
+              <i data-lucide="clock" style="width: 20px; color: var(--text-muted)"></i>
+            </div>
+          `}
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h4 style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; margin-bottom: 1rem">Agent Audit Trail</h4>
+      <div style="display: flex; gap: 2rem">
+        <div style="display: flex; align-items: center; gap: 1rem">
+          <div style="width: 36px; height: 36px; background: var(--secondary); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700">${de.agent_assigned ? de.agent_assigned[0] : '?'}</div>
+          <div>
+            <div style="font-size: 0.85rem; color: #fff; font-weight: 600">${escapeHTML(de.agent_assigned || '-')}</div>
+            <div style="font-size: 0.7rem; color: var(--text-muted)">Task Assigned</div>
+          </div>
+        </div>
+        ${de.agent_finished ? `
+          <div style="display: flex; align-items: center; gap: 1rem">
+            <div style="width: 36px; height: 36px; background: #10b981; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700">${de.agent_finished[0]}</div>
+            <div>
+              <div style="font-size: 0.85rem; color: #fff; font-weight: 600">${escapeHTML(de.agent_finished)}</div>
+              <div style="font-size: 0.7rem; color: var(--text-muted)">Task Completed</div>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+  
+  document.getElementById('data-entry-details-modal').style.display = 'flex';
+  lucide.createIcons();
+};
+
+document.getElementById('close-de-details-modal').onclick = () => {
+  document.getElementById('data-entry-details-modal').style.display = 'none';
+};
+document.getElementById('de-details-close-btn').onclick = () => {
+  document.getElementById('data-entry-details-modal').style.display = 'none';
 };
 
 window.openDataEntryFinishModal = (id) => {
