@@ -960,9 +960,9 @@ const views = {
         </button>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem">
+      <div style="display: flex; flex-direction: column; gap: 0.75rem">
         ${dataEntries.length === 0 ? `
-          <div style="grid-column: 1/-1; text-align: center; padding: 5rem; background: var(--card-bg); border-radius: 30px; border: 1px dashed var(--glass-border)">
+          <div style="text-align: center; padding: 5rem; background: var(--card-bg); border-radius: 30px; border: 1px dashed var(--glass-border)">
             <i data-lucide="inbox" style="width: 50px; height: 50px; color: var(--text-muted); margin-bottom: 1.5rem"></i>
             <p style="color: var(--text-muted); font-size: 1.1rem">The queue is currently empty.</p>
           </div>
@@ -972,55 +972,81 @@ const views = {
           const cust = customers.find(c => c.name === de.customer_name);
           
           return `
-            <article class="section-card" onclick="window.openDataEntryDetailsModal(${de.id})" style="padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; position: relative; cursor: pointer; transition: transform 0.2s ease; min-width: 0; font-size: 0.85rem">
-              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem">
-                <div style="min-width: 0">
-                  <div style="font-weight: 700; color: #fff; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; font-size: 0.95rem">${escapeHTML(de.customer_name)}</div>
-                  <div style="font-size: 0.65rem; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap">${escapeHTML(cust?.company || 'No Company')}</div>
+            <article class="section-card" onclick="window.openDataEntryDetailsModal(${de.id})" style="padding: 1.25rem 1.75rem; display: grid; grid-template-columns: 2fr 1.5fr 1fr 1fr 1fr auto; align-items: center; gap: 2rem; position: relative; cursor: pointer; transition: all 0.2s ease">
+              <!-- Left: Customer Info -->
+              <div style="display: flex; align-items: center; gap: 1.25rem; min-width: 0">
+                <div style="width: 48px; height: 48px; background: ${statusColor}15; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; position: relative">
+                  <i data-lucide="user" style="width: 24px; color: ${statusColor}"></i>
+                  <span style="position: absolute; bottom: -2px; right: -2px; width: 12px; height: 12px; border-radius: 50%; background: ${statusColor}; border: 3px solid #0d1424; box-shadow: 0 0 10px ${statusColor}50"></span>
                 </div>
-                <div style="background: ${statusColor}10; padding: 0.2rem 0.5rem; border-radius: 50px; border: 1px solid ${statusColor}20; flex-shrink: 0">
-                  <span style="font-size: 0.6rem; font-weight: 800; color: ${statusColor}; text-transform: uppercase">${de.status}</span>
+                <div style="min-width: 0">
+                  <div style="font-weight: 700; color: #fff; font-size: 1.1rem; margin-bottom: 0.15rem">${escapeHTML(de.customer_name)}</div>
+                  <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem">
+                    <span style="color: var(--secondary); font-weight: 600">${escapeHTML(cust?.company || 'No Company')}</span>
+                    ${de.contact_number ? `<span style="color: var(--text-muted); opacity: 0.5">|</span> <span style="color: var(--text-main)">${escapeHTML(de.contact_number)}</span>` : ''}
+                  </div>
                 </div>
               </div>
 
-              <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.6rem; background: rgba(255,255,255,0.02); border-radius: 10px; border: 1px solid var(--glass-border)">
-                <div style="font-size: 0.75rem; font-weight: 600; color: ${isOverdue ? '#ef4444' : 'var(--text-main)'}">
+              <!-- Mid Left: Contact Details (Secondary) -->
+              <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.2rem">
+                <div style="display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
+                  <i data-lucide="mail" style="width: 12px"></i> ${escapeHTML(cust?.email || '-')}
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.4rem">
+                  <i data-lucide="phone" style="width: 12px"></i> ${escapeHTML(cust?.phone || '-')}
+                </div>
+              </div>
+
+              <!-- Files -->
+              <div style="display: flex; gap: 0.6rem" onclick="event.stopPropagation()">
+                <button class="action-plus-btn" style="width: 38px; height: 38px; background: rgba(255,255,255,0.05); border-radius: 10px" title="Initial File" onclick="window.downloadDataEntryFile(${de.id}, 'initial')">
+                  <i data-lucide="file-down" style="width: 18px"></i>
+                </button>
+                ${de.final_filename ? `
+                  <button class="action-plus-btn" style="width: 38px; height: 38px; background: rgba(16, 185, 129, 0.1); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.2)" title="Final Result" onclick="window.downloadDataEntryFile(${de.id}, 'final')">
+                    <i data-lucide="file-check" style="width: 18px"></i>
+                  </button>
+                ` : `
+                  <div style="width: 38px; height: 38px; background: rgba(255,255,255,0.03); border-radius: 10px; display: flex; align-items: center; justify-content: center" title="Pending Result">
+                    <i data-lucide="clock" style="width: 18px; color: var(--text-muted); opacity: 0.5"></i>
+                  </div>
+                `}
+              </div>
+
+              <!-- Agents -->
+              <div style="display: flex; align-items: center; gap: 0.75rem">
+                <div style="display: flex">
+                  <div title="Assigned: ${de.agent_assigned}" style="width: 28px; height: 28px; background: var(--secondary); border-radius: 7px; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; color: white; border: 2px solid #0d1424">${de.agent_assigned ? de.agent_assigned[0] : '?'}</div>
+                  ${de.agent_finished ? `
+                    <div title="Finished: ${de.agent_finished}" style="width: 28px; height: 28px; background: #10b981; border-radius: 7px; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; color: white; border: 2px solid #0d1424; margin-left: -10px">${de.agent_finished[0]}</div>
+                  ` : ''}
+                </div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em">Agents</div>
+              </div>
+
+              <!-- Deadline -->
+              <div>
+                <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.2rem; font-weight: 700">Deadline</div>
+                <div style="font-size: 0.9rem; font-weight: 700; color: ${isOverdue ? '#ef4444' : '#fff'}">
                   ${formatDateTime(de.due_date).split(',')[0]}
                 </div>
-                <div style="display: flex; gap: 0.3rem" onclick="event.stopPropagation()">
-                  <button class="action-plus-btn" style="width: 28px; height: 28px; background: rgba(255,255,255,0.05)" onclick="window.downloadDataEntryFile(${de.id}, 'initial')">
-                    <i data-lucide="file-down" style="width: 12px"></i>
-                  </button>
-                  ${de.final_filename ? `
-                    <button class="action-plus-btn" style="width: 28px; height: 28px; background: rgba(16, 185, 129, 0.1); color: #10b981" onclick="window.downloadDataEntryFile(${de.id}, 'final')">
-                      <i data-lucide="file-check" style="width: 12px"></i>
-                    </button>
-                  ` : ''}
-                </div>
               </div>
 
-              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem">
-                <div style="display: flex; -webkit-mask-image: linear-gradient(to right, black 70%, transparent 100%)">
-                  <div title="Assigned: ${de.agent_assigned}" style="width: 20px; height: 20px; background: var(--secondary); border-radius: 4px; font-size: 0.6rem; display: flex; align-items: center; justify-content: center; color: white; border: 1px solid #0d1424">${de.agent_assigned ? de.agent_assigned[0] : '?'}</div>
-                  ${de.agent_finished ? `
-                    <div title="Finished: ${de.agent_finished}" style="width: 20px; height: 20px; background: #10b981; border-radius: 4px; font-size: 0.6rem; display: flex; align-items: center; justify-content: center; color: white; border: 1px solid #0d1424; margin-left: -6px">${de.agent_finished[0]}</div>
-                  ` : ''}
-                </div>
-                
-                <div style="display: flex; gap: 0.3rem" onclick="event.stopPropagation()">
-                  <button class="action-plus-btn" style="background: ${de.system_tested ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.03)'}; color: ${de.system_tested ? '#10b981' : 'var(--text-muted)'}; width: 30px; height: 30px" title="Tested" onclick="window.toggleDataEntryTested(${de.id})">
-                    <i data-lucide="shield-check" style="width: 14px"></i>
-                  </button>
-                  ${de.status !== 'Finished' ? `
-                    <button class="btn-primary" style="padding: 0 0.5rem; height: 30px; font-size: 0.7rem" onclick="window.openDataEntryFinishModal(${de.id})">Finish</button>
-                  ` : ''}
-                  <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; width: 30px; height: 30px" title="Return" onclick="window.returnDataEntry(${de.id})">
-                    <i data-lucide="rotate-ccw" style="width: 14px"></i>
-                  </button>
-                  <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.03); color: var(--text-muted); width: 30px; height: 30px" title="Delete" onclick="window.deleteDataEntry(${de.id})">
-                    <i data-lucide="trash-2" style="width: 14px"></i>
-                  </button>
-                </div>
+              <!-- Actions -->
+              <div style="display: flex; gap: 0.6rem; justify-content: flex-end" onclick="event.stopPropagation()">
+                <button class="action-plus-btn" style="background: ${de.system_tested ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.03)'}; color: ${de.system_tested ? '#10b981' : 'var(--text-muted)'}; border: 1px solid ${de.system_tested ? 'rgba(16, 185, 129, 0.3)' : 'var(--glass-border)'}; width: 42px; height: 42px; border-radius: 12px" title="System Tested" onclick="window.toggleDataEntryTested(${de.id})">
+                  <i data-lucide="shield-check" style="width: 20px"></i>
+                </button>
+                ${de.status !== 'Finished' ? `
+                  <button class="btn-primary" style="padding: 0 1.25rem; height: 42px; font-size: 0.85rem; font-weight: 700" onclick="window.openDataEntryFinishModal(${de.id})">Finish Task</button>
+                ` : ''}
+                <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 42px; height: 42px; border-radius: 12px" title="Return to Team" onclick="window.returnDataEntry(${de.id})">
+                  <i data-lucide="rotate-ccw" style="width: 20px"></i>
+                </button>
+                <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.03); color: var(--text-muted); border: 1px solid var(--glass-border); width: 42px; height: 42px; border-radius: 12px" title="Delete" onclick="window.deleteDataEntry(${de.id})">
+                  <i data-lucide="trash-2" style="width: 18px"></i>
+                </button>
               </div>
             </article>
           `;
