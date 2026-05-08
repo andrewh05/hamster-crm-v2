@@ -1217,41 +1217,41 @@ const views = {
         <button class="de-category-btn" data-category="finished" onclick="window.setDataEntryFilter('finished')">Finished</button>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2.5rem">
-        <div class="section-card" style="padding: 1.25rem; display: flex; align-items: center; gap: 1rem">
-          <div style="width: 44px; height: 44px; background: rgba(59, 130, 246, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #3b82f6">
-            <i data-lucide="layers" style="width: 20px"></i>
+      <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; margin-bottom: 2.5rem">
+        <div class="de-stat-card">
+          <div class="de-stat-icon" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6">
+            <i data-lucide="layers"></i>
           </div>
           <div>
-            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em">Total Tasks</div>
-            <div style="font-size: 1.5rem; font-weight: 800">${dataEntries.length}</div>
+            <div class="de-stat-label">Total Tasks</div>
+            <div class="de-stat-value">${dataEntries.length}</div>
           </div>
         </div>
-        <div class="section-card" style="padding: 1.25rem; display: flex; align-items: center; gap: 1rem">
-          <div style="width: 44px; height: 44px; background: rgba(16, 185, 129, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #10b981">
-            <i data-lucide="check-circle-2" style="width: 20px"></i>
+        <div class="de-stat-card">
+          <div class="de-stat-icon" style="background: rgba(16, 185, 129, 0.1); color: #10b981">
+            <i data-lucide="check-circle-2"></i>
           </div>
           <div>
-            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em">Completed</div>
-            <div style="font-size: 1.5rem; font-weight: 800">${dataEntries.filter(de => de.status === 'Finished').length}</div>
+            <div class="de-stat-label">Completed</div>
+            <div class="de-stat-value">${dataEntries.filter(de => de.status === 'Finished').length}</div>
           </div>
         </div>
-        <div class="section-card" style="padding: 1.25rem; display: flex; align-items: center; gap: 1rem">
-          <div style="width: 44px; height: 44px; background: rgba(6, 182, 212, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--secondary)">
-            <i data-lucide="clock-3" style="width: 20px"></i>
+        <div class="de-stat-card">
+          <div class="de-stat-icon" style="background: rgba(6, 182, 212, 0.1); color: var(--secondary)">
+            <i data-lucide="clock-3"></i>
           </div>
           <div>
-            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em">Pending</div>
-            <div style="font-size: 1.5rem; font-weight: 800">${dataEntries.filter(de => de.status === 'Pending' || de.status === 'Returned').length}</div>
+            <div class="de-stat-label">Pending</div>
+            <div class="de-stat-value">${dataEntries.filter(de => de.status === 'Pending' || de.status === 'Returned').length}</div>
           </div>
         </div>
-        <div class="section-card" style="padding: 1.25rem; display: flex; align-items: center; gap: 1rem">
-          <div style="width: 44px; height: 44px; background: rgba(239, 68, 68, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #ef4444">
-            <i data-lucide="alert-circle" style="width: 20px"></i>
+        <div class="de-stat-card">
+          <div class="de-stat-icon" style="background: rgba(239, 68, 68, 0.1); color: #ef4444">
+            <i data-lucide="alert-circle"></i>
           </div>
           <div>
-            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em">Overdue</div>
-            <div style="font-size: 1.5rem; font-weight: 800">${dataEntries.filter(de => de.status !== 'Finished' && new Date(de.due_date) < new Date()).length}</div>
+            <div class="de-stat-label">Overdue</div>
+            <div class="de-stat-value">${dataEntries.filter(de => de.status !== 'Finished' && new Date(de.due_date) < new Date()).length}</div>
           </div>
         </div>
       </div>
