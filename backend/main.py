@@ -20,6 +20,7 @@ def init_db():
     
     # Ensure schema is up to date
     ensure_report_schema()
+    ensure_links_accounts_schema()
 
 # Create default user if none exists
 def create_default_user():
@@ -59,6 +60,32 @@ def ensure_report_schema():
         if "report_name" in existing_columns:
             connection.execute(text("ALTER TABLE reports MODIFY report_name VARCHAR(255) NULL"))
         connection.execute(text("UPDATE reports SET status = 'Open' WHERE status IS NULL OR status = ''"))
+
+def ensure_links_accounts_schema():
+    inspector = inspect(engine)
+    if "links_accounts" not in inspector.get_table_names():
+        models.LinkAccount.__table__.create(bind=engine, checkfirst=True)
+        return
+
+    existing_columns = {column["name"] for column in inspector.get_columns("links_accounts")}
+    column_statements = {
+        "item_type": "ALTER TABLE links_accounts ADD COLUMN item_type VARCHAR(50) NOT NULL DEFAULT 'Link'",
+        "title": "ALTER TABLE links_accounts ADD COLUMN title VARCHAR(255) NULL",
+        "category": "ALTER TABLE links_accounts ADD COLUMN category VARCHAR(100) NULL",
+        "url": "ALTER TABLE links_accounts ADD COLUMN url VARCHAR(500) NULL",
+        "username": "ALTER TABLE links_accounts ADD COLUMN username VARCHAR(255) NULL",
+        "password": "ALTER TABLE links_accounts ADD COLUMN password VARCHAR(255) NULL",
+        "notes": "ALTER TABLE links_accounts ADD COLUMN notes TEXT NULL",
+        "created_at": "ALTER TABLE links_accounts ADD COLUMN created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP",
+        "updated_at": "ALTER TABLE links_accounts ADD COLUMN updated_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP",
+    }
+
+    with engine.begin() as connection:
+        for column_name, statement in column_statements.items():
+            if column_name not in existing_columns:
+                connection.execute(text(statement))
+
+        connection.execute(text("UPDATE links_accounts SET item_type = 'Link' WHERE item_type IS NULL OR item_type = ''"))
 
 
 app = FastAPI(title="Hamster CRM API", version="1.0.0")
@@ -334,6 +361,53 @@ def delete_query(query_id: int, db: Session = Depends(get_db)):
     db.delete(db_query)
     db.commit()
     return {"message": "Query deleted"}
+
+# --- Links & Accounts Endpoints ---
+
+def validate_link_account_type(item_type: str):
+    if item_type not in {"Link", "Account"}:
+        raise HTTPException(status_code=400, detail="Invalid item type")
+
+@app.get("/links-accounts/", response_model=List[schemas.LinkAccount])
+def get_links_accounts(item_type: Optional[str] = None, db: Session = Depends(get_db)):
+    query = db.query(models.LinkAccount)
+    if item_type:
+        validate_link_account_type(item_type)
+        query = query.filter(models.LinkAccount.item_type == item_type)
+    return query.order_by(models.LinkAccount.created_at.desc()).all()
+
+@app.post("/links-accounts/", response_model=schemas.LinkAccount)
+def create_link_account(item: schemas.LinkAccountCreate, db: Session = Depends(get_db)):
+    validate_link_account_type(item.item_type)
+    db_item = models.LinkAccount(**item.dict())
+    db.add(db_item)
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+@app.put("/links-accounts/{item_id}", response_model=schemas.LinkAccount)
+def update_link_account(item_id: int, item: schemas.LinkAccountCreate, db: Session = Depends(get_db)):
+    validate_link_account_type(item.item_type)
+    db_item = db.query(models.LinkAccount).filter(models.LinkAccount.id == item_id).first()
+    if not db_item:
+        raise HTTPException(status_code=404, detail="Link/account not found")
+
+    for key, value in item.dict().items():
+        setattr(db_item, key, value)
+
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+@app.delete("/links-accounts/{item_id}")
+def delete_link_account(item_id: int, db: Session = Depends(get_db)):
+    db_item = db.query(models.LinkAccount).filter(models.LinkAccount.id == item_id).first()
+    if not db_item:
+        raise HTTPException(status_code=404, detail="Link/account not found")
+
+    db.delete(db_item)
+    db.commit()
+    return {"message": "Link/account deleted"}
 
 # --- Tutorial Endpoints ---
 

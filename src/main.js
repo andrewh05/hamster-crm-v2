@@ -9,6 +9,7 @@ let customers = [];
 let bugs = [];
 let reports = [];
 let querySnippets = [];
+let linksAccounts = [];
 let tutorials = [];
 let dataEntries = [];
 let currentUser = null;
@@ -22,6 +23,8 @@ window.customerSearchQuery = '';
 window.reportSearchQuery = '';
 window.reportStatusFilter = 'All';
 window.querySearchQuery = '';
+window.linksAccountSearchQuery = '';
+window.linksAccountTypeFilter = 'All';
 window.bugSearchQuery = '';
 window.bugStatusFilter = 'All';
 window.bugSeverityFilter = 'All';
@@ -31,6 +34,7 @@ let lastFetch = {
   customers: 0,
   bugs: 0,
   reports: 0,
+  linksAccounts: 0,
   tutorials: 0,
   dataEntries: 0
 };
@@ -171,6 +175,17 @@ const fetchReports = async (force = false) => {
       lastFetch.reports = Date.now();
     }
   } catch (err) { console.error("Report Fetch Error:", err); }
+};
+
+const fetchLinksAccounts = async (force = false) => {
+  if (!force && Date.now() - lastFetch.linksAccounts < CACHE_TTL && linksAccounts.length > 0) return;
+  try {
+    const res = await fetch(`${API_URL}/links-accounts/`);
+    if (res.ok) {
+      linksAccounts = await res.json();
+      lastFetch.linksAccounts = Date.now();
+    }
+  } catch (err) { console.error("Links & Accounts Fetch Error:", err); }
 };
 
 const fetchTutorials = async (force = false) => {
@@ -483,6 +498,212 @@ const updateReportTable = () => {
   lucide.createIcons();
 };
 
+const normalizeUrl = (url = '') => {
+  const trimmed = String(url || '').trim();
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+};
+
+const linksAccountMatchesQuery = (item, normalizedQuery) => {
+  if (!normalizedQuery) return true;
+
+  return [
+    item.item_type,
+    item.title,
+    item.category,
+    item.url,
+    item.username,
+    item.password,
+    item.notes,
+  ].filter(Boolean).join(' ').toLowerCase().includes(normalizedQuery);
+};
+
+const getFilteredLinksAccounts = (query = '', type = window.linksAccountTypeFilter || 'All') => {
+  const normalizedQuery = query.trim().toLowerCase();
+
+  return linksAccounts.filter((item) => {
+    const matchesType = type === 'All' || item.item_type === type;
+    return matchesType && linksAccountMatchesQuery(item, normalizedQuery);
+  });
+};
+
+const renderLinksAccountCard = (item) => {
+  const isAccount = item.item_type === 'Account';
+  const url = item.url || '';
+  const href = normalizeUrl(url);
+  const username = item.username || '';
+  const password = item.password || '';
+  const notes = item.notes || '';
+  const itemId = Number(item.id);
+
+  return `
+    <article class="resource-card">
+      <div class="resource-card-top">
+        <div class="resource-icon ${isAccount ? 'resource-icon-account' : 'resource-icon-link'}">
+          <i data-lucide="${isAccount ? 'key-round' : 'link'}"></i>
+        </div>
+        <div style="min-width: 0">
+          <div class="resource-type">${escapeHTML(item.item_type || 'Link')}${item.category ? ` / ${escapeHTML(item.category)}` : ''}</div>
+          <h2>${escapeHTML(item.title)}</h2>
+        </div>
+      </div>
+
+      <div class="resource-fields">
+        ${url ? `
+          <div class="resource-field">
+            <span>URL</span>
+            <div>
+              <a href="${escapeHTML(href)}" target="_blank" rel="noreferrer">${escapeHTML(url)}</a>
+              <button class="copy-btn" title="Copy URL" onclick="window.copyLinksAccountField(${itemId}, 'url', this)">
+                <i data-lucide="copy"></i>
+              </button>
+            </div>
+          </div>
+        ` : ''}
+        ${username ? `
+          <div class="resource-field">
+            <span>Username</span>
+            <div>
+              <strong>${escapeHTML(username)}</strong>
+              <button class="copy-btn" title="Copy username" onclick="window.copyLinksAccountField(${itemId}, 'username', this)">
+                <i data-lucide="copy"></i>
+              </button>
+            </div>
+          </div>
+        ` : ''}
+        ${password ? `
+          <div class="resource-field">
+            <span>Password</span>
+            <div>
+              <strong>********</strong>
+              <button class="copy-btn" title="Copy password" onclick="window.copyLinksAccountField(${itemId}, 'password', this)">
+                <i data-lucide="copy"></i>
+              </button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+
+      ${notes ? `<p class="resource-notes">${escapeHTML(notes)}</p>` : ''}
+
+      <div class="resource-actions">
+        ${href ? `
+          <button class="query-icon-btn" title="Open link" onclick="window.openResourceLink(${itemId})">
+            <i data-lucide="external-link"></i>
+          </button>
+        ` : ''}
+        <button class="query-icon-btn" title="Copy all" onclick="window.copyLinksAccountInfo(${itemId}, this)">
+          <i data-lucide="clipboard-list"></i>
+        </button>
+        <button class="query-icon-btn" title="Edit" onclick="window.openLinksAccountModal(${itemId})">
+          <i data-lucide="edit-3"></i>
+        </button>
+        <button class="query-icon-btn danger" title="Delete" onclick="window.deleteLinksAccount(${itemId})">
+          <i data-lucide="trash-2"></i>
+        </button>
+      </div>
+    </article>
+  `;
+};
+
+const renderLinksAccountSection = ({ title, subtitle, icon, items, emptyText }) => `
+  <section class="resource-section">
+    <div class="resource-section-header">
+      <div>
+        <h2><i data-lucide="${icon}"></i>${title}</h2>
+        <p>${subtitle}</p>
+      </div>
+      <span>${items.length}</span>
+    </div>
+    ${items.length === 0 ? `
+      <div class="resource-section-empty">${emptyText}</div>
+    ` : `
+      <div class="query-grid resource-grid">
+        ${items.map(renderLinksAccountCard).join('')}
+      </div>
+    `}
+  </section>
+`;
+
+const renderLinksAccountGrid = (query = '') => {
+  const typeFilter = window.linksAccountTypeFilter || 'All';
+
+  if (typeFilter === 'All') {
+    const links = getFilteredLinksAccounts(query, 'Link');
+    const accounts = getFilteredLinksAccounts(query, 'Account');
+    const hasAnyMatch = links.length > 0 || accounts.length > 0;
+
+    return hasAnyMatch ? `
+      ${renderLinksAccountSection({
+        title: 'Links',
+        subtitle: 'Installers, downloads, dashboards, portals, and useful URLs.',
+        icon: 'link',
+        items: links,
+        emptyText: 'No matching links.',
+      })}
+      ${renderLinksAccountSection({
+        title: 'Accounts',
+        subtitle: 'Gmail, server, dashboard, and support logins.',
+        icon: 'key-round',
+        items: accounts,
+        emptyText: 'No matching accounts.',
+      })}
+    ` : `
+      <div class="query-empty">
+        <i data-lucide="link"></i>
+        <span>No links or accounts found.</span>
+      </div>
+    `;
+  }
+
+  const filtered = getFilteredLinksAccounts(query, typeFilter);
+  return renderLinksAccountSection({
+    title: typeFilter === 'Link' ? 'Links' : 'Accounts',
+    subtitle: typeFilter === 'Link'
+      ? 'Installers, downloads, dashboards, portals, and useful URLs.'
+      : 'Gmail, server, dashboard, and support logins.',
+    icon: typeFilter === 'Link' ? 'link' : 'key-round',
+    items: filtered,
+    emptyText: typeFilter === 'Link' ? 'No links found.' : 'No accounts found.',
+  });
+};
+
+const updateLinksAccountGrid = () => {
+  const grid = document.getElementById('links-account-grid');
+  if (!grid) return;
+
+  grid.innerHTML = renderLinksAccountGrid(window.linksAccountSearchQuery || '');
+  lucide.createIcons();
+};
+
+const renderLinksAccountTabs = () => {
+  const activeTab = window.linksAccountTypeFilter || 'All';
+  const tabs = [
+    { value: 'All', label: 'All', icon: 'layout-grid', count: linksAccounts.length },
+    { value: 'Link', label: 'Links', icon: 'link', count: linksAccounts.filter(item => item.item_type === 'Link').length },
+    { value: 'Account', label: 'Accounts', icon: 'key-round', count: linksAccounts.filter(item => item.item_type === 'Account').length },
+  ];
+
+  return `
+    <div class="resource-tabs" role="tablist" aria-label="Links and accounts sections">
+      ${tabs.map(tab => `
+        <button
+          type="button"
+          class="resource-tab ${activeTab === tab.value ? 'active' : ''}"
+          role="tab"
+          data-tab-value="${tab.value}"
+          aria-selected="${activeTab === tab.value}"
+          onclick="window.setLinksAccountTab('${tab.value}')"
+        >
+          <i data-lucide="${tab.icon}"></i>
+          <span>${tab.label}</span>
+          <strong>${tab.count}</strong>
+        </button>
+      `).join('')}
+    </div>
+  `;
+};
+
 const renderQueryCard = (query) => {
   const id = escapeHTML(String(query.id));
   const sql = query.sql || '';
@@ -538,7 +759,7 @@ const updateQueryGrid = () => {
   const queryGrid = document.getElementById('query-grid');
   if (!queryGrid) return;
 
-  grid.innerHTML = renderQueryGrid(window.querySearchQuery || '');
+  queryGrid.innerHTML = renderQueryGrid(window.querySearchQuery || '');
   lucide.createIcons();
 };
 
@@ -906,6 +1127,32 @@ const views = {
     </div>
     `;
   },
+  "links-accounts": () => {
+    const query = window.linksAccountSearchQuery || '';
+
+    return `
+    <div class="animate-fade-in">
+      <div class="queries-hero resource-hero">
+        <div>
+          <h1>Links & Accounts</h1>
+          <p>${linksAccounts.length} saved item${linksAccounts.length === 1 ? '' : 's'} for installers, portals, and credentials</p>
+        </div>
+        ${renderLinksAccountTabs()}
+        <div class="queries-toolbar resource-toolbar">
+          <div class="query-search">
+            <i data-lucide="search"></i>
+            <input type="text" id="links-account-search" placeholder="Search links, accounts..." value="${escapeHTML(query)}">
+          </div>
+          <button class="btn-primary" onclick="window.openLinksAccountModal()">
+            <i data-lucide="plus"></i> Add
+          </button>
+        </div>
+      </div>
+
+      <div class="resource-results" id="links-account-grid">${renderLinksAccountGrid(query)}</div>
+    </div>
+    `;
+  },
   tutorials: () => {
     const query = (window.tutorialSearchQuery || '').toLowerCase();
     const typeFilter = window.tutorialTypeFilter || 'All';
@@ -929,14 +1176,11 @@ const views = {
             <input type="text" id="tutorial-search" placeholder="Search tutorials..." value="${escapeHTML(window.tutorialSearchQuery || '')}" style="padding-left: 40px; width: 100%;">
           </div>
 
-          <div style="display: flex; gap: 0.75rem; align-items: center">
-            <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500">Type:</span>
-            <select id="tutorial-type-filter" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); padding: 0.6rem 1rem; border-radius: 10px; color: white; outline: none; cursor: pointer;">
-              <option value="All" ${typeFilter === 'All' ? 'selected' : ''} style="background: #0d1424">All Types</option>
-              <option value="pdf" ${typeFilter === 'pdf' ? 'selected' : ''} style="background: #0d1424">PDF Guides</option>
-              <option value="video" ${typeFilter === 'video' ? 'selected' : ''} style="background: #0d1424">Video Tutorials</option>
-            </select>
-          </div>
+          ${renderCustomSelect('tutorial-type-filter', typeFilter, [
+            { value: 'All', label: 'All Types' },
+            { value: 'pdf', label: 'PDF Guides' },
+            { value: 'video', label: 'Video Tutorials' },
+          ], 'Type')}
         </div>
       </div>
 
@@ -1112,6 +1356,8 @@ const switchView = async (viewName) => {
   } else if (viewName === 'reports') {
     // Reports need customers to show names correctly
     await Promise.all([fetchReports(), fetchCustomers()]);
+  } else if (viewName === 'links-accounts') {
+    await fetchLinksAccounts();
   } else if (viewName === 'tutorials') {
     await fetchTutorials();
   } else if (viewName === 'data-entry') {
@@ -1157,6 +1403,14 @@ const switchView = async (viewName) => {
     querySearchInput.oninput = (e) => {
       window.querySearchQuery = e.target.value;
       updateQueryGrid();
+    };
+  }
+
+  const linksAccountSearchInput = document.getElementById('links-account-search');
+  if (linksAccountSearchInput) {
+    linksAccountSearchInput.oninput = (e) => {
+      window.linksAccountSearchQuery = e.target.value;
+      updateLinksAccountGrid();
     };
   }
 
@@ -1310,6 +1564,7 @@ document.getElementById('close-modal').onclick = () => modal.style.display = 'no
 document.getElementById('close-bug-modal').onclick = () => document.getElementById('bug-modal-overlay').style.display = 'none';
 document.getElementById('close-report-modal').onclick = () => document.getElementById('report-modal-overlay').style.display = 'none';
 document.getElementById('close-query-modal').onclick = () => document.getElementById('query-modal-overlay').style.display = 'none';
+document.getElementById('close-links-account-modal').onclick = () => document.getElementById('links-account-modal-overlay').style.display = 'none';
 
 const resetReportForm = () => {
   const form = document.getElementById('report-form');
@@ -1525,6 +1780,124 @@ const saveQuerySnippet = async (payload, id = '') => {
   saveLocalQueries(querySnippets);
 };
 
+const getLinksAccountById = (id) => linksAccounts.find(item => String(item.id) === String(id));
+
+const buildLinksAccountInfo = (item) => [
+  `${item.item_type || 'Link'}: ${item.title || ''}`,
+  item.category ? `Category: ${item.category}` : '',
+  item.url ? `URL: ${item.url}` : '',
+  item.username ? `Username: ${item.username}` : '',
+  item.password ? `Password: ${item.password}` : '',
+  item.notes ? `Notes: ${item.notes}` : '',
+].filter(Boolean).join('\n');
+
+window.copyLinksAccountField = (id, field, element) => {
+  const item = getLinksAccountById(id);
+  const value = item?.[field];
+  if (!value) return;
+  window.copyToClipboard(value, element);
+};
+
+window.copyLinksAccountInfo = (id, element) => {
+  const item = getLinksAccountById(id);
+  if (!item) return;
+  window.copyToClipboard(buildLinksAccountInfo(item), element);
+};
+
+window.openResourceLink = (id) => {
+  const item = getLinksAccountById(id);
+  const href = normalizeUrl(item?.url);
+  if (!href) return;
+  window.open(href, '_blank', 'noopener');
+};
+
+window.setLinksAccountFormType = (type = 'Link') => {
+  const normalizedType = type === 'Account' ? 'Account' : 'Link';
+  const isAccount = normalizedType === 'Account';
+  const typeInput = document.getElementById('la-item-type');
+  const credentialsGrid = document.getElementById('la-credentials-grid');
+  const titleLabel = document.getElementById('la-title-label');
+  const titleInput = document.getElementById('la-title');
+  const categoryInput = document.getElementById('la-category');
+  const urlLabel = document.getElementById('la-url-label');
+  const urlInput = document.getElementById('la-url');
+  const usernameInput = document.getElementById('la-username');
+  const passwordInput = document.getElementById('la-password');
+  const notesInput = document.getElementById('la-notes');
+  const submitButton = document.getElementById('links-account-submit');
+  const form = document.getElementById('links-account-form');
+  const modalTitle = document.getElementById('links-account-modal-title');
+
+  if (typeInput) typeInput.value = normalizedType;
+  if (modalTitle) modalTitle.innerText = form?.dataset.itemId ? `Edit ${normalizedType}` : `Add ${normalizedType}`;
+
+  document.querySelectorAll('.links-account-type-option').forEach((button) => {
+    button.classList.toggle('active', button.dataset.laType === normalizedType);
+  });
+
+  if (credentialsGrid) credentialsGrid.style.display = isAccount ? 'grid' : 'none';
+  if (titleLabel) titleLabel.innerText = isAccount ? 'Account Name' : 'Link Name';
+  if (titleInput) titleInput.placeholder = isAccount ? 'Gmail, cPanel, dashboard login...' : 'Hamster installer, printer driver...';
+  if (categoryInput) categoryInput.placeholder = isAccount ? 'Gmail, Server, Dashboard...' : 'Installer, Driver, Portal...';
+  if (urlLabel) urlLabel.innerText = isAccount ? 'Login URL' : 'Download / Website URL';
+  if (urlInput) {
+    urlInput.placeholder = isAccount ? 'https://accounts.google.com' : 'https://example.com/download';
+    urlInput.required = !isAccount;
+  }
+  if (usernameInput) usernameInput.required = isAccount;
+  if (passwordInput) passwordInput.required = false;
+  if (notesInput) notesInput.placeholder = isAccount ? 'Recovery email, 2FA notes, renewal notes...' : 'Install steps, version notes, support context...';
+  if (submitButton) submitButton.innerText = `Save ${normalizedType}`;
+};
+
+window.setLinksAccountTab = (value) => {
+  window.linksAccountTypeFilter = value;
+
+  document.querySelectorAll('.resource-tab').forEach((tab) => {
+    const isActive = tab.dataset.tabValue === value;
+    tab.classList.toggle('active', isActive);
+    tab.setAttribute('aria-selected', String(isActive));
+  });
+
+  updateLinksAccountGrid();
+};
+
+window.openLinksAccountModal = (id = '') => {
+  const linksAccountModal = document.getElementById('links-account-modal-overlay');
+  const form = document.getElementById('links-account-form');
+  const item = getLinksAccountById(id);
+  const selectedType = item?.item_type || (window.linksAccountTypeFilter === 'Account' ? 'Account' : 'Link');
+
+  form.reset();
+  form.dataset.itemId = item ? String(item.id) : '';
+  document.getElementById('links-account-modal-title').innerText = item ? `Edit ${selectedType}` : `Add ${selectedType}`;
+  window.setLinksAccountFormType(selectedType);
+  document.getElementById('la-title').value = item?.title || '';
+  document.getElementById('la-category').value = item?.category || '';
+  document.getElementById('la-url').value = item?.url || '';
+  document.getElementById('la-username').value = item?.username || '';
+  document.getElementById('la-password').value = item?.password || '';
+  document.getElementById('la-notes').value = item?.notes || '';
+
+  linksAccountModal.style.display = 'flex';
+  lucide.createIcons();
+  document.getElementById('la-title').focus();
+};
+
+window.deleteLinksAccount = async (id) => {
+  if (!confirm('Delete this saved link/account?')) return;
+
+  try {
+    const response = await fetch(`${API_URL}/links-accounts/${id}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error(await response.text());
+    await fetchLinksAccounts(true);
+    switchView('links-accounts');
+  } catch (err) {
+    console.error('Delete Link/Account Error:', err);
+    alert('Could not delete this saved item.');
+  }
+};
+
 document.getElementById('report-customer-search').oninput = window.handleReportCustomerSearch;
 document.getElementById('report-images').onchange = window.previewReportImages;
 
@@ -1590,6 +1963,46 @@ document.getElementById('query-form').onsubmit = async (e) => {
   } finally {
     submitButton.disabled = false;
     submitButton.innerText = 'Save Query';
+  }
+};
+
+document.getElementById('links-account-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const submitButton = form.querySelector('button[type="submit"]');
+  const editingId = form.dataset.itemId;
+  const itemType = document.getElementById('la-item-type').value || 'Link';
+  const payload = {
+    item_type: itemType,
+    title: document.getElementById('la-title').value.trim(),
+    category: document.getElementById('la-category').value.trim() || null,
+    url: document.getElementById('la-url').value.trim() || null,
+    username: itemType === 'Account' ? document.getElementById('la-username').value.trim() || null : null,
+    password: itemType === 'Account' ? document.getElementById('la-password').value.trim() || null : null,
+    notes: document.getElementById('la-notes').value.trim() || null,
+  };
+
+  if (!payload.title) return;
+
+  try {
+    submitButton.disabled = true;
+    submitButton.innerText = 'Saving...';
+    const response = await fetch(`${API_URL}/links-accounts/${editingId ? `${editingId}` : ''}`, {
+      method: editingId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error(await response.text());
+
+    await fetchLinksAccounts(true);
+    document.getElementById('links-account-modal-overlay').style.display = 'none';
+    switchView('links-accounts');
+  } catch (err) {
+    console.error('Save Link/Account Error:', err);
+    alert('Could not save this link/account.');
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerText = 'Save';
   }
 };
 

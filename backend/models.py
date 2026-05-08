@@ -70,6 +70,19 @@ class QuerySnippet(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
+class LinkAccount(Base):
+    __tablename__ = "links_accounts"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    item_type = Column(String(50), nullable=False, default="Link")
+    title = Column(String(255), nullable=False)
+    category = Column(String(100))
+    url = Column(String(500))
+    username = Column(String(255))
+    password = Column(String(255))
+    notes = Column(Text)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)

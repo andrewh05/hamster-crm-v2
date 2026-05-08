@@ -80,6 +80,26 @@ class QuerySnippet(QuerySnippetBase):
     class Config:
         from_attributes = True
 
+class LinkAccountBase(BaseModel):
+    item_type: str = "Link"
+    title: str
+    category: Optional[str] = None
+    url: Optional[str] = None
+    username: Optional[str] = None
+    password: Optional[str] = None
+    notes: Optional[str] = None
+
+class LinkAccountCreate(LinkAccountBase):
+    pass
+
+class LinkAccount(LinkAccountBase):
+    id: int
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
 class TutorialBase(BaseModel):
     title: str
     description: Optional[str] = None

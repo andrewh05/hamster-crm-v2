@@ -234,6 +234,12 @@
               </a>
             </li>
             <li class="nav-item">
+              <a href="#" class="nav-link" data-view="links-accounts">
+                <i data-lucide="link"></i>
+                <span>Links & Accounts</span>
+              </a>
+            </li>
+            <li class="nav-item">
               <a href="#" class="nav-link" data-view="data-entry">
                 <i data-lucide="database"></i>
                 <span>Data Entry</span>
@@ -365,6 +371,68 @@
           <div style="display: flex; gap: 1rem; margin-top: 2rem">
             <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-query-modal">Cancel</button>
             <button type="submit" class="btn-primary" style="flex: 1">Save Query</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Links & Accounts Modal -->
+    <div class="modal-overlay" id="links-account-modal-overlay">
+      <div class="modal links-account-modal">
+        <h2 id="links-account-modal-title">Add Link Or Account</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Save installer links, support portals, Gmail accounts, and other credentials.</p>
+
+        <form id="links-account-form">
+          <div class="form-group">
+            <label>Type</label>
+            <input type="hidden" id="la-item-type" value="Link">
+            <div class="links-account-type-switch" role="tablist" aria-label="Saved item type">
+              <button type="button" class="links-account-type-option active" data-la-type="Link" onclick="window.setLinksAccountFormType('Link')">
+                <i data-lucide="link"></i>
+                <span>Link</span>
+              </button>
+              <button type="button" class="links-account-type-option" data-la-type="Account" onclick="window.setLinksAccountFormType('Account')">
+                <i data-lucide="key-round"></i>
+                <span>Account</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="links-account-form-grid">
+            <div class="form-group">
+              <label id="la-title-label">Link Name</label>
+              <input type="text" id="la-title" placeholder="Hamster installer, printer driver..." required>
+            </div>
+            <div class="form-group">
+              <label>Category</label>
+              <input type="text" id="la-category" placeholder="Installer, Driver, Portal...">
+            </div>
+          </div>
+
+          <div class="form-group" id="la-url-group">
+            <label id="la-url-label">Download / Website URL</label>
+            <input type="text" id="la-url" placeholder="https://example.com/download">
+          </div>
+
+          <div class="links-account-form-grid links-account-credentials-grid" id="la-credentials-grid">
+            <div class="form-group">
+              <label>Username / Email</label>
+              <input type="text" id="la-username" placeholder="email@example.com">
+            </div>
+            <div class="form-group">
+              <label>Password</label>
+              <input type="text" id="la-password" placeholder="Optional password">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Notes</label>
+            <textarea id="la-notes" class="text-area" placeholder="Install steps, recovery email, renewal notes..."></textarea>
+          </div>
+
+          <div style="display: flex; gap: 1rem; margin-top: 2rem">
+            <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-links-account-modal">Cancel</button>
+            <button type="submit" class="btn-primary" id="links-account-submit" style="flex: 1">Save Link</button>
           </div>
         </form>
       </div>
