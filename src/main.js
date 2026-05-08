@@ -945,7 +945,6 @@ const views = {
       </div>
     </div>
     `;
-    `;
   },
   "data-entry": () => {
     return `
