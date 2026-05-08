@@ -1602,6 +1602,8 @@ const switchView = async (viewName) => {
     await fetchTutorials();
   } else if (viewName === 'data-entry') {
     await fetchDataEntries();
+  } else if (viewName === 'instructions') {
+    await fetchInstructions();
   }
 
   viewContainer.innerHTML = views[viewName]();
