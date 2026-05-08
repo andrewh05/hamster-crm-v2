@@ -452,6 +452,7 @@ async def create_data_entry(
 async def finish_data_entry(
     entry_id: int,
     agent_finished: str = Form(...),
+    system_tested: int = Form(0),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
@@ -465,6 +466,7 @@ async def finish_data_entry(
     db_entry.final_file_data = content
     db_entry.final_filename = file.filename
     db_entry.final_mime_type = file.content_type
+    db_entry.system_tested = system_tested
     
     db.commit()
     db.refresh(db_entry)

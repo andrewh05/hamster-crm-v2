@@ -1934,6 +1934,7 @@ document.getElementById('data-entry-finish-form').onsubmit = async (e) => {
   
   const payload = new FormData();
   payload.append('agent_finished', getCurrentAgent());
+  payload.append('system_tested', document.getElementById('de-finish-tested').checked ? 1 : 0);
   payload.append('file', document.getElementById('de-final-file').files[0]);
 
   try {
