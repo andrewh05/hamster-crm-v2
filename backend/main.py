@@ -23,6 +23,7 @@ def init_db():
     ensure_links_accounts_schema()
     ensure_data_entry_schema()
     migrate_data_entry_files()
+    ensure_instructions_schema()
 
 # Create default user if none exists
 def create_default_user():
@@ -88,6 +89,26 @@ def ensure_links_accounts_schema():
                 connection.execute(text(statement))
 
         connection.execute(text("UPDATE links_accounts SET item_type = 'Link' WHERE item_type IS NULL OR item_type = ''"))
+
+def ensure_instructions_schema():
+    inspector = inspect(engine)
+    if "instructions" not in inspector.get_table_names():
+        models.Instruction.__table__.create(bind=engine, checkfirst=True)
+        return
+
+    existing_columns = {column["name"] for column in inspector.get_columns("instructions")}
+    column_statements = {
+        "title": "ALTER TABLE instructions ADD COLUMN title VARCHAR(255) NOT NULL DEFAULT ''",
+        "content": "ALTER TABLE instructions ADD COLUMN content TEXT NOT NULL",
+        "category": "ALTER TABLE instructions ADD COLUMN category VARCHAR(100) NULL",
+        "created_at": "ALTER TABLE instructions ADD COLUMN created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP",
+        "updated_at": "ALTER TABLE instructions ADD COLUMN updated_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP",
+    }
+
+    with engine.begin() as connection:
+        for column_name, statement in column_statements.items():
+            if column_name not in existing_columns:
+                connection.execute(text(statement))
 
 
 app = FastAPI(title="Hamster CRM API", version="1.0.0")
