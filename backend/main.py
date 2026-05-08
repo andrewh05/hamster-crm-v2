@@ -7,6 +7,8 @@ from backend import models, schemas
 from backend.database import engine, get_db
 from fastapi.middleware.cors import CORSMiddleware
 import datetime
+import openpyxl
+import io
 
 
 
@@ -186,6 +188,52 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)):
     db.delete(db_customer)
     db.commit()
     return {"message": "Customer deleted"}
+
+@app.post("/customers/import/")
+async def import_customers(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    if not file.filename.endswith(('.xlsx', '.xls')):
+        raise HTTPException(status_code=400, detail="Invalid file type. Please upload an Excel file.")
+    
+    content = await file.read()
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Error reading Excel file: {str(e)}")
+        
+    sheet = wb.active
+    
+    # Expected columns: Name, Email, Company, Phone, Location, Telegram
+    headers = [str(cell.value).strip() if cell.value else "" for cell in sheet[1]]
+    
+    imported_count = 0
+    for row_cells in sheet.iter_rows(min_row=2):
+        row = [cell.value for cell in row_cells]
+        if not any(row): continue
+        
+        data = dict(zip(headers, row))
+        
+        name = data.get('Name') or data.get('name') or row[0]
+        if not name: continue
+        
+        email = data.get('Email') or data.get('email') or (row[1] if len(row) > 1 else None)
+        company = data.get('Company') or data.get('company') or (row[2] if len(row) > 2 else None)
+        phone = data.get('Phone') or data.get('phone') or (row[3] if len(row) > 3 else None)
+        location = data.get('Location') or data.get('location') or (row[4] if len(row) > 4 else None)
+        telegram = data.get('Telegram') or data.get('telegram') or (row[5] if len(row) > 5 else None)
+        
+        db_customer = models.Customer(
+            name=str(name),
+            email=str(email) if email else None,
+            company=str(company) if company else None,
+            phone=str(phone) if phone else None,
+            location=str(location) if location else None,
+            telegram=str(telegram) if telegram else None
+        )
+        db.add(db_customer)
+        imported_count += 1
+        
+    db.commit()
+    return {"message": f"Successfully imported {imported_count} customers"}
 
 @app.put("/customers/{customer_id}", response_model=schemas.Customer)
 def update_customer(customer_id: int, customer: schemas.CustomerCreate, db: Session = Depends(get_db)):

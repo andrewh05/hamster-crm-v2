@@ -1452,7 +1452,70 @@ const views = {
     </div>
     `;
   },
-    settings: () => `<div class="animate-fade-in"><h1>Settings</h1><p style="color: var(--text-muted)">Platform configuration coming soon...</p></div>`,
+  settings: () => `
+    <div class="animate-fade-in" style="max-width: 800px; margin: 0 auto">
+      <div style="margin-bottom: 2.5rem">
+        <h1 style="font-size: 2.5rem; font-weight: 800; background: linear-gradient(135deg, #fff 0%, var(--text-muted) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent">Settings</h1>
+        <p style="color: var(--text-muted); font-size: 1.1rem">Manage your platform configuration and data maintenance.</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 2rem">
+        <!-- Import Card -->
+        <div class="section-card" style="padding: 2.5rem">
+          <div style="display: flex; align-items: center; gap: 1.5rem; margin-bottom: 2rem">
+            <div style="width: 60px; height: 60px; background: rgba(16, 185, 129, 0.1); border-radius: 18px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(16, 185, 129, 0.2)">
+              <i data-lucide="file-spreadsheet" style="width: 30px; color: var(--primary)"></i>
+            </div>
+            <div>
+              <h3 style="font-size: 1.25rem; font-weight: 700; color: #fff; margin-bottom: 0.25rem">Bulk Customer Import</h3>
+              <p style="color: var(--text-muted); font-size: 0.9rem">Upload an Excel file (.xlsx) to import multiple customers at once.</p>
+            </div>
+          </div>
+
+          <div style="background: rgba(255,255,255,0.02); border: 2px dashed var(--glass-border); border-radius: 20px; padding: 3rem; text-align: center; transition: all 0.3s ease" id="import-drop-zone">
+            <input type="file" id="customer-import-file" accept=".xlsx, .xls" style="display: none" onchange="window.handleCustomerFileSelect(event)">
+            <label for="customer-import-file" style="cursor: pointer">
+              <i data-lucide="upload-cloud" style="width: 48px; height: 48px; color: var(--primary); margin-bottom: 1.5rem"></i>
+              <div style="font-size: 1.1rem; font-weight: 600; color: #fff; margin-bottom: 0.5rem" id="import-file-name">Click to browse or drag and drop</div>
+              <div style="font-size: 0.85rem; color: var(--text-muted)">Support .xlsx and .xls files</div>
+            </label>
+          </div>
+
+          <div style="margin-top: 2rem; display: flex; justify-content: flex-end">
+            <button class="btn-primary" id="import-submit-btn" onclick="window.handleCustomerImport()" disabled style="padding: 0 2rem; height: 48px">
+              <i data-lucide="download"></i> Start Import
+            </button>
+          </div>
+
+          <div style="margin-top: 2rem; padding: 1.25rem; background: rgba(59, 130, 246, 0.05); border-radius: 15px; border: 1px solid rgba(59, 130, 246, 0.1)">
+            <h4 style="font-size: 0.85rem; color: #3b82f6; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem; font-weight: 800">Expected Excel Format</h4>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap">
+              <span style="padding: 0.4rem 0.8rem; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 0.75rem; color: #fff; border: 1px solid var(--glass-border)">Name</span>
+              <span style="padding: 0.4rem 0.8rem; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 0.75rem; color: #fff; border: 1px solid var(--glass-border)">Email</span>
+              <span style="padding: 0.4rem 0.8rem; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 0.75rem; color: #fff; border: 1px solid var(--glass-border)">Company</span>
+              <span style="padding: 0.4rem 0.8rem; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 0.75rem; color: #fff; border: 1px solid var(--glass-border)">Phone</span>
+              <span style="padding: 0.4rem 0.8rem; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 0.75rem; color: #fff; border: 1px solid var(--glass-border)">Location</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card" style="padding: 2rem; opacity: 0.5">
+          <div style="display: flex; align-items: center; justify-content: space-between">
+            <div style="display: flex; align-items: center; gap: 1rem">
+              <i data-lucide="shield" style="color: var(--primary)"></i>
+              <div>
+                <h4 style="font-weight: 700; color: #fff">Advanced Security</h4>
+                <p style="font-size: 0.8rem; color: var(--text-muted)">Configure role-based access control (coming soon)</p>
+              </div>
+            </div>
+            <div style="width: 40px; height: 20px; background: rgba(255,255,255,0.1); border-radius: 20px; position: relative">
+              <div style="width: 16px; height: 16px; background: #fff; border-radius: 50%; position: absolute; left: 2px; top: 2px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `,
 };
 
 // Navigation
@@ -2820,6 +2883,54 @@ document.getElementById('data-entry-finish-form').onsubmit = async (e) => {
   finally {
     submitBtn.disabled = false;
     submitBtn.innerText = 'Complete Task';
+  }
+};
+
+window.handleCustomerFileSelect = (event) => {
+  const file = event.target.files[0];
+  if (file) {
+    document.getElementById('import-file-name').innerText = file.name;
+    document.getElementById('import-submit-btn').disabled = false;
+  }
+};
+
+window.handleCustomerImport = async () => {
+  const fileInput = document.getElementById('customer-import-file');
+  const file = fileInput.files[0];
+  if (!file) return;
+
+  const btn = document.getElementById('import-submit-btn');
+  const originalHtml = btn.innerHTML;
+  
+  const payload = new FormData();
+  payload.append('file', file);
+
+  try {
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader-2" class="animate-spin"></i> Processing...';
+    lucide.createIcons();
+
+    const res = await fetch(`${API_URL}/customers/import/`, {
+      method: 'POST',
+      body: payload
+    });
+
+    const data = await res.json();
+    if (res.ok) {
+      showNotification(data.message, 'success');
+      fileInput.value = '';
+      document.getElementById('import-file-name').innerText = 'Click to browse or drag and drop';
+      btn.disabled = true;
+      await fetchCustomers(true); // Refresh customer list
+    } else {
+      showNotification(data.detail || 'Import failed', 'error');
+    }
+  } catch (err) {
+    console.error("Import Error:", err);
+    showNotification('A network error occurred', 'error');
+  } finally {
+    btn.innerHTML = originalHtml;
+    lucide.createIcons();
   }
 };
 
