@@ -43,6 +43,7 @@ def ensure_report_schema():
         "title": "ALTER TABLE reports ADD COLUMN title VARCHAR(255) NULL",
         "description": "ALTER TABLE reports ADD COLUMN description TEXT NULL",
         "troubleshooting": "ALTER TABLE reports ADD COLUMN troubleshooting TEXT NULL",
+        "status": "ALTER TABLE reports ADD COLUMN status VARCHAR(50) NOT NULL DEFAULT 'Open'",
         "created_at": "ALTER TABLE reports ADD COLUMN created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP",
         "report_name": "ALTER TABLE reports ADD COLUMN report_name VARCHAR(255) NULL",
         "report_type": "ALTER TABLE reports ADD COLUMN report_type VARCHAR(100) NULL",
@@ -57,6 +58,7 @@ def ensure_report_schema():
 
         if "report_name" in existing_columns:
             connection.execute(text("ALTER TABLE reports MODIFY report_name VARCHAR(255) NULL"))
+        connection.execute(text("UPDATE reports SET status = 'Open' WHERE status IS NULL OR status = ''"))
 
 
 app = FastAPI(title="Hamster CRM API", version="1.0.0")
@@ -189,8 +191,8 @@ def delete_bug(bug_id: int, db: Session = Depends(get_db)):
 # --- Reports Endpoints ---
 
 @app.get("/reports/", response_model=List[schemas.Report])
-def get_reports(db: Session = Depends(get_db)):
-    return (
+def get_reports(status: Optional[str] = None, db: Session = Depends(get_db)):
+    query = (
         db.query(models.Report)
         .options(joinedload(models.Report.customer), joinedload(models.Report.images))
         .filter(
@@ -198,9 +200,10 @@ def get_reports(db: Session = Depends(get_db)):
             models.Report.title.isnot(None),
             models.Report.written_by.isnot(None),
         )
-        .order_by(models.Report.created_at.desc())
-        .all()
     )
+    if status:
+        query = query.filter(models.Report.status == status)
+    return query.order_by(models.Report.created_at.desc()).all()
 
 @app.post("/reports/", response_model=schemas.Report)
 async def create_report(
@@ -209,12 +212,15 @@ async def create_report(
     title: str = Form(...),
     description: str = Form(""),
     troubleshooting: str = Form(""),
+    status: str = Form("Open"),
     images: Optional[List[UploadFile]] = File(default=None),
     db: Session = Depends(get_db),
 ):
     db_customer = db.query(models.Customer).filter(models.Customer.id == customer_id).first()
     if not db_customer:
         raise HTTPException(status_code=404, detail="Customer not found")
+    if status not in {"Open", "Solved"}:
+        raise HTTPException(status_code=400, detail="Invalid report status")
 
     db_report = models.Report(
         customer_id=customer_id,
@@ -222,6 +228,7 @@ async def create_report(
         title=title,
         description=description,
         troubleshooting=troubleshooting,
+        status=status,
         report_name=title,
         report_type="customer",
         generated_by=written_by,
@@ -250,6 +257,19 @@ async def create_report(
         .filter(models.Report.id == db_report.id)
         .first()
     )
+
+@app.patch("/reports/{report_id}/status")
+def update_report_status(report_id: int, status: str, db: Session = Depends(get_db)):
+    if status not in {"Open", "Solved"}:
+        raise HTTPException(status_code=400, detail="Invalid report status")
+
+    db_report = db.query(models.Report).filter(models.Report.id == report_id).first()
+    if not db_report:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    db_report.status = status
+    db.commit()
+    return {"message": "Status updated"}
 
 @app.get("/reports/{report_id}/images/{image_id}")
 def get_report_image(report_id: int, image_id: int, db: Session = Depends(get_db)):

@@ -53,6 +53,7 @@ class ReportBase(BaseModel):
     title: str
     description: Optional[str] = None
     troubleshooting: Optional[str] = None
+    status: str = "Open"
 
 class Report(ReportBase):
     id: int

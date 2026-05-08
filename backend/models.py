@@ -37,6 +37,7 @@ class Report(Base):
     title = Column(String(255), nullable=False)
     description = Column(Text)
     troubleshooting = Column(Text)
+    status = Column(String(50), default="Open")
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     # Legacy columns are kept nullable so older deployments can roll forward without

@@ -16,6 +16,7 @@ let queriesApiAvailable = true;
 // Filter State
 window.customerSearchQuery = '';
 window.reportSearchQuery = '';
+window.reportStatusFilter = 'All';
 window.querySearchQuery = '';
 window.bugSearchQuery = '';
 window.bugStatusFilter = 'All';
@@ -171,6 +172,30 @@ const viewContainer = document.getElementById('view-container');
 const modal = document.getElementById('customer-modal');
 const customerForm = document.getElementById('customer-form');
 
+const renderCustomSelect = (id, value, options, label = '') => {
+  const selectedOption = options.find(option => option.value === value) || options[0];
+
+  return `
+    <label class="custom-select-field">
+      ${label ? `<span>${escapeHTML(label)}</span>` : ''}
+      <input type="hidden" id="${escapeHTML(id)}" value="${escapeHTML(selectedOption.value)}">
+      <div class="custom-select" data-custom-select="${escapeHTML(id)}">
+        <button type="button" class="custom-select-trigger" onclick="window.toggleCustomSelect(event, '${escapeHTML(id)}')">
+          <span class="custom-select-value">${escapeHTML(selectedOption.label)}</span>
+          <i data-lucide="chevron-down"></i>
+        </button>
+        <div class="custom-select-menu">
+          ${options.map(option => `
+            <button type="button" class="custom-select-option ${option.value === selectedOption.value ? 'selected' : ''}" onclick="window.setCustomSelectValue('${escapeHTML(id)}', '${escapeHTML(option.value)}', '${escapeHTML(option.label)}')">
+              ${escapeHTML(option.label)}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    </label>
+  `;
+};
+
 const getFilteredCustomers = (query = '') => {
   const trimmedQuery = query.trim();
   return trimmedQuery
@@ -319,9 +344,13 @@ const updateBugTable = () => {
 
 const getFilteredReports = (query = '') => {
   const normalizedQuery = query.trim().toLowerCase();
-  if (!normalizedQuery) return reports;
+  const statusFilter = window.reportStatusFilter || 'All';
 
   return reports.filter((report) => {
+    const matchesStatus = statusFilter === 'All' || report.status === statusFilter;
+    if (!matchesStatus) return false;
+    if (!normalizedQuery) return true;
+
     const customer = report.customer || customers.find(c => String(c.id) === String(report.customer_id)) || {};
     const searchable = [
       report.id,
@@ -329,6 +358,7 @@ const getFilteredReports = (query = '') => {
       report.description,
       report.troubleshooting,
       report.written_by,
+      report.status,
       report.created_at,
       customer.id,
       customer.name,
@@ -348,10 +378,11 @@ const getFilteredReports = (query = '') => {
 const renderReportRows = (query = '') => {
   const filtered = getFilteredReports(query);
 
-  return filtered.length === 0 ? `<tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No reports found.</td></tr>` :
+  return filtered.length === 0 ? `<tr><td colspan="7" style="text-align: center; padding: 4rem; color: var(--text-muted)">No reports found.</td></tr>` :
     filtered.map((report) => {
       const customer = report.customer || customers.find(c => String(c.id) === String(report.customer_id)) || {};
       const images = report.images || [];
+      const status = report.status || 'Open';
 
       return `
         <tr>
@@ -372,6 +403,11 @@ const renderReportRows = (query = '') => {
           <td><div style="font-size: 0.9rem">${escapeHTML(report.written_by)}</div></td>
           <td><div class="report-description">${escapeHTML(report.troubleshooting || '')}</div></td>
           <td>
+            <span class="status-pill ${status === 'Solved' ? 'status-pill-solved' : 'status-pill-open'}">
+              <span></span>${escapeHTML(status)}
+            </span>
+          </td>
+          <td>
             ${images.length === 0 ? `<span style="color: var(--text-muted); font-size: 0.85rem">No images</span>` : `
               <div class="report-image-strip">
                 ${images.slice(0, 4).map(img => `
@@ -384,9 +420,14 @@ const renderReportRows = (query = '') => {
             `}
           </td>
           <td style="text-align: right">
-            <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 34px; height: 34px;" title="Delete" onclick="window.deleteReport(${report.id})">
-              <i data-lucide="trash-2" style="width: 14px"></i>
-            </button>
+            <div style="display: flex; justify-content: flex-end; gap: 0.5rem">
+              <button class="action-plus-btn" style="background: ${status === 'Solved' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)'}; color: ${status === 'Solved' ? '#10b981' : 'var(--text-main)'}; border: 1px solid var(--glass-border); width: 34px; height: 34px;" title="${status === 'Solved' ? 'Reopen' : 'Mark as Solved'}" onclick="window.toggleReportStatus(${report.id})">
+                <i data-lucide="${status === 'Solved' ? 'rotate-ccw' : 'check-circle'}" style="width: 14px"></i>
+              </button>
+              <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 34px; height: 34px;" title="Delete" onclick="window.deleteReport(${report.id})">
+                <i data-lucide="trash-2" style="width: 14px"></i>
+              </button>
+            </div>
           </td>
         </tr>
       `;
@@ -614,25 +655,19 @@ const views = {
             <input type="text" id="bug-search" placeholder="Search bugs by title or description..." value="${escapeHTML(window.bugSearchQuery)}" style="padding-left: 40px; width: 100%;">
           </div>
           
-          <div style="display: flex; gap: 0.75rem; align-items: center">
-            <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500">Status:</span>
-            <select id="bug-status-filter" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); padding: 0.6rem 1rem; border-radius: 10px; color: white; outline: none; cursor: pointer;">
-              <option value="All" ${statusFilter === 'All' ? 'selected' : ''} style="background: #0d1424">All Statuses</option>
-              <option value="Open" ${statusFilter === 'Open' ? 'selected' : ''} style="background: #0d1424">Open</option>
-              <option value="Solved" ${statusFilter === 'Solved' ? 'selected' : ''} style="background: #0d1424">Solved</option>
-            </select>
-          </div>
+          ${renderCustomSelect('bug-status-filter', statusFilter, [
+            { value: 'All', label: 'All Statuses' },
+            { value: 'Open', label: 'Open' },
+            { value: 'Solved', label: 'Solved' },
+          ], 'Status')}
 
-          <div style="display: flex; gap: 0.75rem; align-items: center">
-            <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500">Severity:</span>
-            <select id="bug-severity-filter" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); padding: 0.6rem 1rem; border-radius: 10px; color: white; outline: none; cursor: pointer;">
-              <option value="All" ${severityFilter === 'All' ? 'selected' : ''} style="background: #0d1424">All Severities</option>
-              <option value="Critical" ${severityFilter === 'Critical' ? 'selected' : ''} style="background: #0d1424">Critical</option>
-              <option value="High" ${severityFilter === 'High' ? 'selected' : ''} style="background: #0d1424">High</option>
-              <option value="Medium" ${severityFilter === 'Medium' ? 'selected' : ''} style="background: #0d1424">Medium</option>
-              <option value="Low" ${severityFilter === 'Low' ? 'selected' : ''} style="background: #0d1424">Low</option>
-            </select>
-          </div>
+          ${renderCustomSelect('bug-severity-filter', severityFilter, [
+            { value: 'All', label: 'All Severities' },
+            { value: 'Critical', label: 'Critical' },
+            { value: 'High', label: 'High' },
+            { value: 'Medium', label: 'Medium' },
+            { value: 'Low', label: 'Low' },
+          ], 'Severity')}
         </div>
       </div>
 
@@ -656,8 +691,10 @@ const views = {
   },
   reports: () => {
     const query = window.reportSearchQuery || '';
+    const statusFilter = window.reportStatusFilter || 'All';
     const customerCount = new Set(reports.map(report => report.customer_id)).size;
-    const reportsWithImages = reports.filter(report => (report.images || []).length > 0).length;
+    const openReports = reports.filter(report => (report.status || 'Open') === 'Open').length;
+    const solvedReports = reports.filter(report => report.status === 'Solved').length;
 
     return `
     <div class="animate-fade-in">
@@ -671,21 +708,26 @@ const views = {
         </button>
       </div>
 
-      <div class="stats-grid report-stats" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 2.5rem">
+      <div class="stats-grid report-stats" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 2.5rem">
         <div class="stat-card">
           <div class="stat-label">Total Reports</div>
           <div class="stat-value">${reports.length}</div>
           <div class="stat-trend trend-up"><i data-lucide="files"></i> Logged records</div>
         </div>
         <div class="stat-card">
+          <div class="stat-label">Open Reports</div>
+          <div class="stat-value">${openReports}</div>
+          <div class="stat-trend trend-down"><i data-lucide="circle-alert"></i> Needs follow-up</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Solved Reports</div>
+          <div class="stat-value">${solvedReports}</div>
+          <div class="stat-trend trend-up"><i data-lucide="check-circle"></i> Completed</div>
+        </div>
+        <div class="stat-card">
           <div class="stat-label">Customers Covered</div>
           <div class="stat-value">${customerCount}</div>
           <div class="stat-trend trend-up"><i data-lucide="users"></i> Linked customers</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">With Images</div>
-          <div class="stat-value">${reportsWithImages}</div>
-          <div class="stat-trend trend-up"><i data-lucide="image"></i> Attached evidence</div>
         </div>
       </div>
 
@@ -695,9 +737,16 @@ const views = {
             <h2 style="margin-bottom: 0.25rem">Customer Reports</h2>
             <p style="color: var(--text-muted); font-size: 0.875rem">Search reports by title, notes, troubleshooting, writer, or customer details.</p>
           </div>
-          <div style="position: relative;">
-            <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
-            <input type="text" id="report-search" placeholder="Search reports or customers..." value="${escapeHTML(query)}" style="padding-left: 40px; width: 320px;">
+          <div class="table-tools">
+            <div style="position: relative;">
+              <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+              <input type="text" id="report-search" placeholder="Search reports or customers..." value="${escapeHTML(query)}" style="padding-left: 40px; width: 320px;">
+            </div>
+            ${renderCustomSelect('report-status-filter', statusFilter, [
+              { value: 'All', label: 'All Statuses' },
+              { value: 'Open', label: 'Open' },
+              { value: 'Solved', label: 'Solved' },
+            ], 'Status')}
           </div>
         </div>
 
@@ -708,6 +757,7 @@ const views = {
               <th>Customer</th>
               <th>Written By</th>
               <th>Troubleshooting</th>
+              <th>Status</th>
               <th>Images</th>
               <th style="text-align: right">Actions</th>
             </tr>
@@ -789,6 +839,14 @@ const switchView = async (viewName) => {
     };
   }
 
+  const reportStatusFilter = document.getElementById('report-status-filter');
+  if (reportStatusFilter) {
+    reportStatusFilter.onchange = (e) => {
+      window.reportStatusFilter = e.target.value;
+      updateReportTable();
+    };
+  }
+
   const querySearchInput = document.getElementById('query-search');
   if (querySearchInput) {
     querySearchInput.oninput = (e) => {
@@ -830,11 +888,48 @@ document.querySelectorAll('.nav-link').forEach(link => {
   };
 });
 
+const closeCustomSelects = (exceptId = '') => {
+  document.querySelectorAll('.custom-select.open').forEach((select) => {
+    if (!exceptId || select.dataset.customSelect !== exceptId) {
+      select.classList.remove('open');
+    }
+  });
+};
+
+window.toggleCustomSelect = (event, id) => {
+  event.stopPropagation();
+  const select = document.querySelector(`[data-custom-select="${id}"]`);
+  if (!select) return;
+
+  const willOpen = !select.classList.contains('open');
+  closeCustomSelects(id);
+  select.classList.toggle('open', willOpen);
+};
+
+window.setCustomSelectValue = (id, value, label = value) => {
+  const input = document.getElementById(id);
+  const select = document.querySelector(`[data-custom-select="${id}"]`);
+  if (!input || !select) return;
+
+  input.value = value;
+  const valueEl = select.querySelector('.custom-select-value');
+  if (valueEl) valueEl.innerText = label;
+
+  select.querySelectorAll('.custom-select-option').forEach((option) => {
+    option.classList.toggle('selected', option.innerText.trim() === label);
+  });
+  select.classList.remove('open');
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+};
+
+document.addEventListener('click', () => closeCustomSelects());
+
 window.openBugModal = () => {
   const bugModal = document.getElementById('bug-modal-overlay');
   const bugForm = document.getElementById('bug-form');
   if (bugModal && bugForm) {
     bugForm.reset();
+    window.setCustomSelectValue('bug-severity', 'Medium', 'Medium');
     bugModal.setAttribute('style', 'display: flex !important; visibility: visible !important; opacity: 1 !important;');
   }
 };
@@ -904,6 +999,7 @@ const resetReportForm = () => {
   document.getElementById('report-customer-matches').innerHTML = '';
   document.getElementById('report-image-preview').innerHTML = '';
   document.getElementById('report-upload-summary').innerText = 'PNG, JPG, or screenshots';
+  window.setCustomSelectValue('report-status', 'Open', 'Open');
 };
 
 window.openReportModal = () => {
@@ -1016,6 +1112,22 @@ window.openReportImage = (reportId, imageId) => {
   window.open(`${API_URL}/reports/${reportId}/images/${imageId}`, '_blank');
 };
 
+window.toggleReportStatus = async (id) => {
+  const report = reports.find(item => String(item.id) === String(id));
+  if (!report) return;
+
+  const newStatus = (report.status || 'Open') === 'Solved' ? 'Open' : 'Solved';
+  try {
+    const response = await fetch(`${API_URL}/reports/${id}/status?status=${newStatus}`, { method: 'PATCH' });
+    if (!response.ok) throw new Error(await response.text());
+    await fetchReports(true);
+    switchView('reports');
+  } catch (err) {
+    console.error('Update Report Status Error:', err);
+    alert('Could not update the report status.');
+  }
+};
+
 window.deleteReport = async (id) => {
   if (!confirm('Delete this report?')) return;
 
@@ -1112,6 +1224,7 @@ document.getElementById('report-form').onsubmit = async (e) => {
   payload.append('title', document.getElementById('report-title').value.trim());
   payload.append('description', document.getElementById('report-desc').value.trim());
   payload.append('troubleshooting', document.getElementById('report-troubleshooting').value.trim());
+  payload.append('status', document.getElementById('report-status').value);
   Array.from(document.getElementById('report-images').files || []).forEach(file => payload.append('images', file));
 
   try {
