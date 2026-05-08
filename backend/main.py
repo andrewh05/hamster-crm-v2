@@ -152,8 +152,13 @@ def update_customer(customer_id: int, customer: schemas.CustomerCreate, db: Sess
 # --- Bug Endpoints ---
 
 @app.get("/bugs/", response_model=List[schemas.Bug])
-def get_bugs(db: Session = Depends(get_db)):
-    return db.query(models.Bug).all()
+def get_bugs(status: Optional[str] = None, severity: Optional[str] = None, db: Session = Depends(get_db)):
+    query = db.query(models.Bug)
+    if status:
+        query = query.filter(models.Bug.status == status)
+    if severity:
+        query = query.filter(models.Bug.severity == severity)
+    return query.all()
 
 @app.post("/bugs/", response_model=schemas.Bug)
 def create_bug(bug: schemas.BugCreate, db: Session = Depends(get_db)):
