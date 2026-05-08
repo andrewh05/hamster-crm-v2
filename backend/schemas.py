@@ -149,3 +149,20 @@ class DataEntry(DataEntryBase):
 
     class Config:
         from_attributes = True
+
+class InstructionBase(BaseModel):
+    title: str
+    content: str
+    category: Optional[str] = None
+
+class InstructionCreate(InstructionBase):
+    pass
+
+class Instruction(InstructionBase):
+    id: int
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+

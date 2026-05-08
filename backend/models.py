@@ -133,3 +133,13 @@ class DataEntryFile(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     
     entry = relationship("DataEntry", back_populates="files")
+
+class Instruction(Base):
+    __tablename__ = "instructions"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    title = Column(String(255), nullable=False)
+    content = Column(Text, nullable=False)
+    category = Column(String(100))
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+

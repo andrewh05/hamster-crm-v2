@@ -1607,3 +1607,131 @@ input:focus {
   color: #fff;
   line-height: 1;
 }
+
+/* Instruction Cards */
+.instruction-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.instruction-card {
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  background: var(--card-bg);
+  transition: var(--transition);
+  overflow: hidden;
+}
+
+.instruction-card[open] {
+  border-color: rgba(16, 185, 129, 0.2);
+}
+
+.instruction-card[open] .instruction-chevron {
+  transform: rotate(180deg);
+}
+
+.instruction-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: var(--transition);
+}
+
+.instruction-summary::-webkit-details-marker {
+  display: none;
+}
+
+.instruction-summary:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.instruction-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.instruction-icon {
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  background: rgba(99, 102, 241, 0.1);
+  color: #818cf8;
+}
+
+.instruction-icon i,
+.instruction-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.instruction-summary h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 0.2rem;
+}
+
+.instruction-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.instruction-category {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(99, 102, 241, 0.1);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  color: #818cf8;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.instruction-summary-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+
+.instruction-content {
+  padding: 0 1.25rem 1.25rem;
+  border-top: 1px solid var(--glass-border);
+}
+
+.instruction-body {
+  margin: 1.25rem 0;
+  padding: 1.25rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(1, 4, 10, 0.5);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.88rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.instruction-content-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+

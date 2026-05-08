@@ -12,6 +12,7 @@ let querySnippets = [];
 let linksAccounts = [];
 let tutorials = [];
 let dataEntries = [];
+let instructions = [];
 let currentUser = null;
 window.tutorialSearchQuery = '';
 window.tutorialTypeFilter = 'All';
@@ -27,6 +28,8 @@ window.querySearchQuery = '';
 window.linksAccountSearchQuery = '';
 window.linksAccountTypeFilter = 'All';
 window.bugSearchQuery = '';
+window.instructionSearchQuery = '';
+window.instructionCategoryFilter = 'All';
 window.bugStatusFilter = 'All';
 window.bugSeverityFilter = 'All';
 
@@ -37,7 +40,8 @@ let lastFetch = {
   reports: 0,
   linksAccounts: 0,
   tutorials: 0,
-  dataEntries: 0
+  dataEntries: 0,
+  instructions: 0
 };
 const CACHE_TTL = 30000; // 30 seconds
 
@@ -210,6 +214,17 @@ const fetchDataEntries = async (force = false) => {
       updateDataEntryBadge();
     }
   } catch (err) { console.error("Data Entry Fetch Error:", err); }
+};
+
+const fetchInstructions = async (force = false) => {
+  if (!force && Date.now() - lastFetch.instructions < CACHE_TTL && instructions.length > 0) return;
+  try {
+    const res = await fetch(`${API_URL}/instructions/`);
+    if (res.ok) {
+      instructions = await res.json();
+      lastFetch.instructions = Date.now();
+    }
+  } catch (err) { console.error("Instructions Fetch Error:", err); }
 };
 
 const updateDataEntryBadge = () => {
@@ -1351,7 +1366,93 @@ const views = {
     </div>
     `;
   },
-  settings: () => `<div class="animate-fade-in"><h1>Settings</h1><p style="color: var(--text-muted)">Platform configuration coming soon...</p></div>`,
+  instructions: () => {
+    const query = (window.instructionSearchQuery || '').toLowerCase();
+    const categoryFilter = window.instructionCategoryFilter || 'All';
+
+    const categories = [...new Set(instructions.map(i => i.category).filter(Boolean))];
+
+    const filtered = instructions.filter(inst => {
+      const matchesCategory = categoryFilter === 'All' || inst.category === categoryFilter;
+      const matchesSearch = !query ||
+        inst.title.toLowerCase().includes(query) ||
+        inst.content.toLowerCase().includes(query) ||
+        (inst.category || '').toLowerCase().includes(query);
+      return matchesCategory && matchesSearch;
+    });
+
+    return `
+    <div class="animate-fade-in">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem">
+        <div>
+          <h1 style="font-size: 2.25rem; margin-bottom: 0.5rem">Instructions</h1>
+          <p style="color: var(--text-muted)">Step-by-step guides for common tasks and procedures.</p>
+        </div>
+        <button class="btn-primary" onclick="window.openInstructionModal()">
+          <i data-lucide="plus"></i> Add Instruction
+        </button>
+      </div>
+
+      <div class="section-card" style="margin-bottom: 2rem; padding: 1.5rem">
+        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap">
+          <div style="position: relative; flex: 1; min-width: 250px;">
+            <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
+            <input type="text" id="instruction-search" placeholder="Search instructions..." value="${escapeHTML(window.instructionSearchQuery || '')}" style="padding-left: 40px; width: 100%;">
+          </div>
+
+          ${renderCustomSelect('instruction-category-filter', categoryFilter, [
+            { value: 'All', label: 'All Categories' },
+            ...categories.map(c => ({ value: c, label: c }))
+          ])}
+        </div>
+      </div>
+
+      <div class="instruction-list" id="instruction-list">
+        ${filtered.length === 0 ? `
+          <div style="text-align: center; padding: 5rem; background: var(--card-bg); border-radius: 24px; border: 1px dashed var(--glass-border);">
+            <i data-lucide="book-open" style="width: 48px; height: 48px; color: var(--text-muted); margin-bottom: 1rem"></i>
+            <p style="color: var(--text-muted)">No instructions found. Add one to get started!</p>
+          </div>
+        ` : filtered.map(inst => `
+          <details class="instruction-card" id="inst-${inst.id}">
+            <summary class="instruction-summary">
+              <div class="instruction-summary-left">
+                <div class="instruction-icon">
+                  <i data-lucide="file-text"></i>
+                </div>
+                <div>
+                  <h3>${escapeHTML(inst.title)}</h3>
+                  <div class="instruction-meta">
+                    ${inst.category ? `<span class="instruction-category">${escapeHTML(inst.category)}</span>` : ''}
+                    <span>${formatDateTime(inst.created_at)}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="instruction-summary-actions">
+                <button class="query-icon-btn" title="Edit" onclick="event.stopPropagation(); window.openInstructionModal(${inst.id})">
+                  <i data-lucide="edit-3"></i>
+                </button>
+                <button class="query-icon-btn danger" title="Delete" onclick="event.stopPropagation(); window.deleteInstruction(${inst.id})">
+                  <i data-lucide="trash-2"></i>
+                </button>
+                <i data-lucide="chevron-down" class="instruction-chevron" style="width: 20px; color: var(--text-muted); transition: var(--transition)"></i>
+              </div>
+            </summary>
+            <div class="instruction-content">
+              <pre class="instruction-body">${escapeHTML(inst.content)}</pre>
+              <div class="instruction-content-actions">
+                <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.5rem 1rem; font-size: 0.85rem" onclick="window.copyInstructionContent(${inst.id}, this)">
+                  <i data-lucide="copy"></i> Copy Instructions
+                </button>
+              </div>
+            </div>
+          </details>
+        `).join('')}
+      </div>
+    </div>
+    `;
+  },
+    settings: () => `<div class="animate-fade-in"><h1>Settings</h1><p style="color: var(--text-muted)">Platform configuration coming soon...</p></div>`,
 };
 
 // Navigation
@@ -1577,6 +1678,82 @@ document.getElementById('close-modal').onclick = () => modal.style.display = 'no
 document.getElementById('close-bug-modal').onclick = () => document.getElementById('bug-modal-overlay').style.display = 'none';
 document.getElementById('close-report-modal').onclick = () => document.getElementById('report-modal-overlay').style.display = 'none';
 document.getElementById('close-query-modal').onclick = () => document.getElementById('query-modal-overlay').style.display = 'none';
+// --- Instruction Handlers ---
+
+window.openInstructionModal = (id = '') => {
+  const modal = document.getElementById('instruction-modal-overlay');
+  const form = document.getElementById('instruction-form');
+  const inst = id ? instructions.find(i => String(i.id) === String(id)) : null;
+
+  form.reset();
+  form.dataset.instId = id || '';
+  document.getElementById('instruction-modal-title').innerText = id ? 'Edit Instruction' : 'Add Instruction';
+
+  if (inst) {
+    document.getElementById('inst-title').value = inst.title;
+    document.getElementById('inst-category').value = inst.category || '';
+    document.getElementById('inst-content').value = inst.content;
+  }
+
+  modal.style.display = 'flex';
+  document.getElementById('inst-title').focus();
+};
+
+window.copyInstructionContent = (id, element) => {
+  const inst = instructions.find(i => String(i.id) === String(id));
+  if (inst) window.copyToClipboard(inst.content, element);
+};
+
+window.deleteInstruction = async (id) => {
+  if (!confirm('Delete this instruction?')) return;
+  try {
+    const res = await fetch(`${API_URL}/instructions/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      await fetchInstructions(true);
+      switchView('instructions');
+    }
+  } catch (err) { console.error("Delete Instruction Error:", err); }
+};
+
+document.getElementById('close-instruction-modal').onclick = () => {
+  document.getElementById('instruction-modal-overlay').style.display = 'none';
+};
+
+document.getElementById('instruction-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const submitButton = form.querySelector('button[type="submit"]');
+  const editingId = form.dataset.instId;
+  const payload = {
+    title: document.getElementById('inst-title').value.trim(),
+    content: document.getElementById('inst-content').value.trim(),
+    category: document.getElementById('inst-category').value.trim() || null,
+  };
+
+  if (!payload.title || !payload.content) return;
+
+  try {
+    submitButton.disabled = true;
+    submitButton.innerText = 'Saving...';
+    const response = await fetch(`${API_URL}/instructions/${editingId ? editingId : ''}`, {
+      method: editingId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error(await response.text());
+
+    await fetchInstructions(true);
+    document.getElementById('instruction-modal-overlay').style.display = 'none';
+    switchView('instructions');
+  } catch (err) {
+    console.error('Save Instruction Error:', err);
+    alert('Could not save instruction.');
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerText = 'Save Instruction';
+  }
+};
+
 document.getElementById('close-links-account-modal').onclick = () => document.getElementById('links-account-modal-overlay').style.display = 'none';
 
 const resetReportForm = () => {

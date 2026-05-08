@@ -737,3 +737,38 @@ if __name__ == "__main__":
     
     # Optimized for performance: 4 workers, keep-alive, and string-based app loading
     uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, workers=4, loop="auto", http="auto")
+
+# --- Instruction Endpoints ---
+
+@app.get("/instructions/", response_model=List[schemas.Instruction])
+def get_instructions(db: Session = Depends(get_db)):
+    return db.query(models.Instruction).order_by(models.Instruction.created_at.desc()).all()
+
+@app.post("/instructions/", response_model=schemas.Instruction)
+def create_instruction(item: schemas.InstructionCreate, db: Session = Depends(get_db)):
+    db_item = models.Instruction(**item.dict())
+    db.add(db_item)
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+@app.put("/instructions/{item_id}", response_model=schemas.Instruction)
+def update_instruction(item_id: int, item: schemas.InstructionCreate, db: Session = Depends(get_db)):
+    db_item = db.query(models.Instruction).filter(models.Instruction.id == item_id).first()
+    if not db_item:
+        raise HTTPException(status_code=404, detail="Instruction not found")
+    for key, value in item.dict().items():
+        setattr(db_item, key, value)
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+@app.delete("/instructions/{item_id}")
+def delete_instruction(item_id: int, db: Session = Depends(get_db)):
+    db_item = db.query(models.Instruction).filter(models.Instruction.id == item_id).first()
+    if not db_item:
+        raise HTTPException(status_code=404, detail="Instruction not found")
+    db.delete(db_item)
+    db.commit()
+    return {"message": "Instruction deleted"}
+
