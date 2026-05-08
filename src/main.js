@@ -15,6 +15,7 @@ let currentUser = null;
 window.tutorialSearchQuery = '';
 window.tutorialTypeFilter = 'All';
 let reportCustomerSearchTimer;
+let deCustomerSearchTimer;
 let queriesApiAvailable = true;
 
 // Filter State
@@ -1903,16 +1904,66 @@ document.getElementById('tutorial-form').onsubmit = async (e) => {
 
 // Data Entry Handlers
 window.openDataEntryAddModal = async () => {
-  document.getElementById('data-entry-add-form').reset();
-  
-  // Populate customer search list
-  const datalist = document.getElementById('de-customer-list');
-  if (datalist) {
-    await fetchCustomers(); // Ensure customers are loaded
-    datalist.innerHTML = customers.map(c => `<option value="${escapeHTML(c.name)}">`).join('');
-  }
+  const form = document.getElementById('data-entry-add-form');
+  form.reset();
+  document.getElementById('de-customer-search').value = '';
+  document.getElementById('de-customer-matches').innerHTML = '';
+  document.getElementById('de-selected-customer').innerHTML = '';
+  document.getElementById('de-customer-name').value = '';
   
   document.getElementById('data-entry-add-modal').style.display = 'flex';
+  lucide.createIcons();
+};
+
+window.handleDataEntryCustomerSearch = () => {
+  const input = document.getElementById('de-customer-search');
+  const query = input.value.trim();
+  document.getElementById('de-selected-customer').innerHTML = '';
+  document.getElementById('de-customer-name').value = '';
+  clearTimeout(deCustomerSearchTimer);
+
+  if (!query) {
+    document.getElementById('de-customer-matches').innerHTML = '';
+    return;
+  }
+
+  deCustomerSearchTimer = setTimeout(async () => {
+    try {
+      const response = await fetch(`${API_URL}/customers/search/?q=${encodeURIComponent(query)}`);
+      const matches = response.ok ? await response.json() : customers.filter(c => customerMatchesQuery(c, query));
+      
+      const container = document.getElementById('de-customer-matches');
+      container.innerHTML = matches.map(customer => `
+        <button type="button" class="report-customer-option" onclick="window.selectDataEntryCustomer(${customer.id})">
+          <div class="customer-avatar">${escapeHTML((customer.name || '?')[0])}</div>
+          <div>
+            <div style="font-weight: 600">${escapeHTML(customer.name)}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted)">${escapeHTML(customer.company || 'No Company')}</div>
+          </div>
+        </button>
+      `).join('');
+      lucide.createIcons();
+    } catch (err) { console.error("DE Search Error:", err); }
+  }, 180);
+};
+
+window.selectDataEntryCustomer = (id) => {
+  const customer = customers.find(c => String(c.id) === String(id));
+  if (!customer) return;
+
+  document.getElementById('de-customer-name').value = customer.name;
+  document.getElementById('de-customer-search').value = customer.name;
+  document.getElementById('de-selected-customer').innerHTML = `
+    <div class="report-selected-customer" style="margin-top: 0.5rem">
+      <div class="customer-avatar">${escapeHTML((customer.name || '?')[0])}</div>
+      <div>
+        <div style="font-weight: 600">${escapeHTML(customer.name)}</div>
+        <div style="font-size: 0.82rem; color: var(--text-muted)">${escapeHTML([customer.email, customer.phone].filter(Boolean).join(' / '))}</div>
+      </div>
+    </div>
+  `;
+  document.getElementById('de-customer-matches').innerHTML = '';
+  lucide.createIcons();
 };
 
 window.openDataEntryFinishModal = (id) => {
@@ -1965,6 +2016,8 @@ document.getElementById('close-de-add-modal').onclick = () => {
 document.getElementById('close-de-finish-modal').onclick = () => {
   document.getElementById('data-entry-finish-modal').style.display = 'none';
 };
+
+document.getElementById('de-customer-search').oninput = window.handleDataEntryCustomerSearch;
 
 document.getElementById('data-entry-add-form').onsubmit = async (e) => {
   e.preventDefault();
