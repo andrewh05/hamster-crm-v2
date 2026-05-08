@@ -134,6 +134,7 @@ class DataEntryFile(BaseModel):
     file_type: str
     filename: str
     mime_type: Optional[str] = None
+    is_damaged: int = 0
     created_at: datetime
 
     class Config:

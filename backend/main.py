@@ -584,6 +584,12 @@ def return_data_entry(entry_id: int, db: Session = Depends(get_db)):
     
     db_entry.status = "Returned"
     db_entry.agent_finished = None # Reset finished agent if returning
+    
+    # Mark current final files as damaged
+    for file in db_entry.files:
+        if file.file_type == "final":
+            file.is_damaged = 1
+            
     db.commit()
     db.refresh(db_entry)
     return db_entry
@@ -670,7 +676,14 @@ def ensure_data_entry_schema():
                 conn.execute(text("ALTER TABLE data_entries ADD COLUMN contact_number VARCHAR(50)"))
                 conn.commit()
             except Exception as e:
-                print(f"Schema update error (DataEntry): {e}")
+                print(f"Schema update error (DataEntry contact_number): {e}")
+
+        # Ensure is_damaged exists in data_entry_files
+        try:
+            conn.execute(text("ALTER TABLE data_entry_files ADD COLUMN is_damaged INTEGER DEFAULT 0"))
+            conn.commit()
+        except Exception: 
+            pass # Likely already exists
 
 @app.on_event("startup")
 def startup_event():

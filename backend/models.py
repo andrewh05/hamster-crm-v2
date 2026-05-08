@@ -129,6 +129,7 @@ class DataEntryFile(Base):
     filename = Column(String(255))
     mime_type = Column(String(100))
     file_data = Column(LONGBLOB)
+    is_damaged = Column(Integer, default=0) # 0 or 1
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     
     entry = relationship("DataEntry", back_populates="files")

@@ -2471,14 +2471,18 @@ window.openDataEntryDetailsModal = (id) => {
       <div style="display: flex; flex-direction: column; gap: 0.75rem">
         ${(de.files && de.files.length > 0) ? de.files.map(file => {
           const isFinal = file.file_type === 'final';
+          const isDamaged = file.is_damaged === 1;
+          const statusColor = isDamaged ? '#ef4444' : (isFinal ? '#10b981' : '#3b82f6');
+          const statusLabel = isDamaged ? 'DAMAGED FILE' : (isFinal ? 'Final Result' : 'Initial Upload');
+          
           return `
-            <div style="background: rgba(255,255,255,0.03); padding: 0.75rem 1.25rem; border-radius: 14px; border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between">
+            <div style="background: rgba(255,255,255,0.03); padding: 0.75rem 1.25rem; border-radius: 14px; border: 1px solid ${isDamaged ? 'rgba(239, 68, 68, 0.2)' : 'var(--glass-border)'}; display: flex; align-items: center; justify-content: space-between">
               <div style="display: flex; align-items: center; gap: 1rem; min-width: 0">
-                <div style="width: 36px; height: 36px; background: ${isFinal ? '#10b98115' : 'rgba(59, 130, 246, 0.1)'}; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
-                  <i data-lucide="${isFinal ? 'file-check' : 'file-text'}" style="width: 18px; color: ${isFinal ? '#10b981' : '#3b82f6'}"></i>
+                <div style="width: 36px; height: 36px; background: ${statusColor}15; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+                  <i data-lucide="${isDamaged ? 'alert-circle' : (isFinal ? 'file-check' : 'file-text')}" style="width: 18px; color: ${statusColor}"></i>
                 </div>
                 <div style="min-width: 0">
-                  <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase">${isFinal ? 'Final Result' : 'Initial Upload'}</div>
+                  <div style="font-size: 0.7rem; color: ${isDamaged ? '#ef4444' : 'var(--text-muted)'}; font-weight: ${isDamaged ? '800' : 'normal'}; text-transform: uppercase">${statusLabel}</div>
                   <div style="font-size: 0.85rem; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px">${escapeHTML(file.filename)}</div>
                 </div>
               </div>
