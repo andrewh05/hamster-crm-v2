@@ -367,16 +367,45 @@ async def create_tutorial(
     return db_tutorial
 
 @app.get("/tutorials/{tutorial_id}/pdf")
-def get_tutorial_pdf(tutorial_id: int, db: Session = Depends(get_db)):
+def get_tutorial_pdf(tutorial_id: int, download: bool = False, db: Session = Depends(get_db)):
     tutorial = db.query(models.Tutorial).filter(models.Tutorial.id == tutorial_id).first()
     if not tutorial or not tutorial.content:
         raise HTTPException(status_code=404, detail="PDF not found")
     
+    disposition = "attachment" if download else "inline"
     return Response(
         content=tutorial.content,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{tutorial.title}.pdf"'}
+        headers={"Content-Disposition": f'{disposition}; filename="{tutorial.title}.pdf"'}
     )
+
+@app.put("/tutorials/{tutorial_id}", response_model=schemas.Tutorial)
+async def update_tutorial(
+    tutorial_id: int,
+    title: str = Form(...),
+    description: str = Form(""),
+    tutorial_type: str = Form(...),
+    video_url: Optional[str] = Form(None),
+    file: Optional[UploadFile] = File(None),
+    db: Session = Depends(get_db),
+):
+    db_tutorial = db.query(models.Tutorial).filter(models.Tutorial.id == tutorial_id).first()
+    if not db_tutorial:
+        raise HTTPException(status_code=404, detail="Tutorial not found")
+    
+    db_tutorial.title = title
+    db_tutorial.description = description
+    db_tutorial.tutorial_type = tutorial_type
+    db_tutorial.video_url = video_url
+    
+    if tutorial_type == "pdf" and file:
+        db_tutorial.content = await file.read()
+    elif tutorial_type == "video":
+        db_tutorial.content = None # Clear PDF data if switched to video
+    
+    db.commit()
+    db.refresh(db_tutorial)
+    return db_tutorial
 
 @app.delete("/tutorials/{tutorial_id}")
 def delete_tutorial(tutorial_id: int, db: Session = Depends(get_db)):

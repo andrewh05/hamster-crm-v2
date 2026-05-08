@@ -855,9 +855,14 @@ const views = {
             
             <div style="display: flex; gap: 0.75rem; margin-top: auto">
               ${tut.tutorial_type === 'pdf' ? `
-                <button class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem" onclick="window.openPdf(${tut.id})">
-                  <i data-lucide="eye"></i> View PDF
-                </button>
+                <div style="display: flex; gap: 0.5rem; flex: 1">
+                  <button class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem" onclick="window.openPdf(${tut.id})">
+                    <i data-lucide="eye"></i> View
+                  </button>
+                  <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.6rem; width: 42px; justify-content: center" title="Download PDF" onclick="window.openPdf(${tut.id}, true)">
+                    <i data-lucide="download" style="width: 16px"></i>
+                  </button>
+                </div>
               ` : `
                 <div style="display: flex; gap: 0.5rem; flex: 1">
                   <a href="${tut.video_url}" target="_blank" class="btn-primary" style="flex: 1; font-size: 0.85rem; padding: 0.6rem; text-decoration: none; justify-content: center">
@@ -868,9 +873,14 @@ const views = {
                   </button>
                 </div>
               `}
-              <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 38px; height: 38px; flex-shrink: 0; box-shadow: none" onclick="window.deleteTutorial(${tut.id})">
-                <i data-lucide="trash-2" style="width: 14px"></i>
-              </button>
+              <div style="display: flex; gap: 0.5rem">
+                <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.05); color: var(--text-main); border: 1px solid var(--glass-border); width: 38px; height: 38px; flex-shrink: 0; box-shadow: none" title="Edit" onclick="window.openTutorialModal(${tut.id})">
+                  <i data-lucide="edit-3" style="width: 14px"></i>
+                </button>
+                <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 38px; height: 38px; flex-shrink: 0; box-shadow: none" title="Delete" onclick="window.deleteTutorial(${tut.id})">
+                  <i data-lucide="trash-2" style="width: 14px"></i>
+                </button>
+              </div>
             </div>
           </article>
         `).join('')}
@@ -1580,18 +1590,39 @@ document.getElementById('close-adv-modal').onclick = () => {
 currentUser = { username: 'andrew', full_name: 'Andrew Pos' };
 
 // Tutorial Handlers
-window.openTutorialModal = () => {
+window.openTutorialModal = (id = '') => {
   const modal = document.getElementById('tutorial-modal-overlay');
   const form = document.getElementById('tutorial-form');
+  const tut = id ? tutorials.find(t => String(t.id) === String(id)) : null;
+
   form.reset();
-  document.getElementById('tut-pdf-section').style.display = 'block';
-  document.getElementById('tut-video-section').style.display = 'none';
+  form.dataset.tutId = id || '';
+  document.getElementById('tut-modal-title').innerText = id ? 'Edit Tutorial' : 'Add New Tutorial';
+  
+  if (tut) {
+    document.getElementById('tut-title').value = tut.title;
+    document.getElementById('tut-desc').value = tut.description || '';
+    const radio = form.querySelector(`input[name="tut-type"][value="${tut.tutorial_type}"]`);
+    if (radio) radio.checked = true;
+    
+    const isPdf = tut.tutorial_type === 'pdf';
+    document.getElementById('tut-pdf-section').style.display = isPdf ? 'block' : 'none';
+    document.getElementById('tut-video-section').style.display = isPdf ? 'none' : 'block';
+    
+    if (!isPdf) {
+      document.getElementById('tut-video-url').value = tut.video_url || '';
+    }
+  } else {
+    document.getElementById('tut-pdf-section').style.display = 'block';
+    document.getElementById('tut-video-section').style.display = 'none';
+  }
+  
   modal.style.display = 'flex';
   lucide.createIcons();
 };
 
-window.openPdf = (id) => {
-  window.open(`${API_URL}/tutorials/${id}/pdf`, '_blank');
+window.openPdf = (id, download = false) => {
+  window.open(`${API_URL}/tutorials/${id}/pdf${download ? '?download=true' : ''}`, '_blank');
 };
 
 window.deleteTutorial = async (id) => {
@@ -1637,11 +1668,12 @@ document.getElementById('tutorial-form').onsubmit = async (e) => {
     payload.append('video_url', document.getElementById('tut-video-url').value.trim());
   }
 
+  const tutId = form.dataset.tutId;
   try {
     submitButton.disabled = true;
     submitButton.innerText = 'Saving...';
-    const res = await fetch(`${API_URL}/tutorials/`, {
-      method: 'POST',
+    const res = await fetch(`${API_URL}/tutorials/${tutId ? tutId : ''}`, {
+      method: tutId ? 'PUT' : 'POST',
       body: payload
     });
     if (res.ok) {
