@@ -95,3 +95,23 @@ class Tutorial(TutorialBase):
 
     class Config:
         from_attributes = True
+
+class DataEntryBase(BaseModel):
+    customer_name: str
+    agent_assigned: Optional[str] = None
+    agent_finished: Optional[str] = None
+    status: str = "Pending"
+    system_tested: int = 0
+    due_date: Optional[datetime] = None
+
+class DataEntryCreate(DataEntryBase):
+    pass
+
+class DataEntry(DataEntryBase):
+    id: int
+    created_at: datetime
+    initial_filename: Optional[str] = None
+    final_filename: Optional[str] = None
+
+    class Config:
+        from_attributes = True

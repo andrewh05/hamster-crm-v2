@@ -86,3 +86,20 @@ class Tutorial(Base):
     content = Column(LONGBLOB) # For PDF data
     video_url = Column(String(500)) # For video link
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+class DataEntry(Base):
+    __tablename__ = "data_entries"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    customer_name = Column(String(255), nullable=False)
+    agent_assigned = Column(String(255))
+    agent_finished = Column(String(255))
+    status = Column(String(50), default="Pending") # Pending, Finished, Returned
+    initial_file_data = Column(LONGBLOB)
+    initial_filename = Column(String(255))
+    initial_mime_type = Column(String(100))
+    final_file_data = Column(LONGBLOB)
+    final_filename = Column(String(255))
+    final_mime_type = Column(String(100))
+    system_tested = Column(Integer, default=0) # 0 or 1
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    due_date = Column(DateTime)

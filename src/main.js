@@ -10,6 +10,7 @@ let bugs = [];
 let reports = [];
 let querySnippets = [];
 let tutorials = [];
+let dataEntries = [];
 let currentUser = null;
 window.tutorialSearchQuery = '';
 window.tutorialTypeFilter = 'All';
@@ -30,7 +31,8 @@ let lastFetch = {
   customers: 0,
   bugs: 0,
   reports: 0,
-  tutorials: 0
+  tutorials: 0,
+  dataEntries: 0
 };
 const CACHE_TTL = 30000; // 30 seconds
 
@@ -180,6 +182,30 @@ const fetchTutorials = async (force = false) => {
       lastFetch.tutorials = Date.now();
     }
   } catch (err) { console.error("Tutorial Fetch Error:", err); }
+};
+
+const fetchDataEntries = async (force = false) => {
+  if (!force && Date.now() - lastFetch.dataEntries < CACHE_TTL && dataEntries.length > 0) return;
+  try {
+    const res = await fetch(`${API_URL}/data-entries/`);
+    if (res.ok) {
+      dataEntries = await res.json();
+      lastFetch.dataEntries = Date.now();
+      updateDataEntryBadge();
+    }
+  } catch (err) { console.error("Data Entry Fetch Error:", err); }
+};
+
+const updateDataEntryBadge = () => {
+  const badge = document.getElementById('data-entry-badge');
+  if (!badge) return;
+  const pendingCount = dataEntries.filter(de => de.status !== 'Finished').length;
+  if (pendingCount > 0) {
+    badge.innerText = pendingCount;
+    badge.style.display = 'flex';
+  } else {
+    badge.style.display = 'none';
+  }
 };
 
 // DOM Elements
@@ -919,6 +945,97 @@ const views = {
       </div>
     </div>
     `;
+    `;
+  },
+  "data-entry": () => {
+    return `
+    <div class="animate-fade-in">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem">
+        <div>
+          <h1 style="font-size: 2.25rem; margin-bottom: 0.5rem">Data Entry Queue</h1>
+          <p style="color: var(--text-muted)">Manage customer data processing tasks and file conversions.</p>
+        </div>
+        <button class="btn-primary" onclick="window.openDataEntryAddModal()">
+          <i data-lucide="plus-circle"></i> New Task
+        </button>
+      </div>
+
+      <div class="section-card">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Status</th>
+              <th>Due Date</th>
+              <th>Files</th>
+              <th>Agents</th>
+              <th style="text-align: right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${dataEntries.length === 0 ? `
+              <tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No data entry tasks found.</td></tr>
+            ` : dataEntries.map(de => {
+              const isOverdue = de.status !== 'Finished' && new Date(de.due_date) < new Date();
+              return `
+                <tr>
+                  <td>
+                    <div style="font-weight: 600">${escapeHTML(de.customer_name)}</div>
+                    <div style="font-size: 0.75rem; color: var(--text-muted)">Added ${formatDateTime(de.created_at)}</div>
+                  </td>
+                  <td>
+                    <span class="severity-badge" style="
+                      background: ${de.status === 'Finished' ? 'rgba(16, 185, 129, 0.1)' : de.status === 'Returned' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(59, 130, 246, 0.1)'};
+                      color: ${de.status === 'Finished' ? '#10b981' : de.status === 'Returned' ? '#ef4444' : '#3b82f6'};
+                      border: 1px solid ${de.status === 'Finished' ? 'rgba(16, 185, 129, 0.2)' : de.status === 'Returned' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(59, 130, 246, 0.2)'};
+                    ">${de.status}</span>
+                  </td>
+                  <td>
+                    <div style="color: ${isOverdue ? '#ef4444' : 'var(--text-main)'}; font-weight: ${isOverdue ? '600' : 'normal'}">
+                      ${formatDateTime(de.due_date)}
+                      ${isOverdue ? '<div style="font-size: 0.7rem">OVERDUE</div>' : ''}
+                    </div>
+                  </td>
+                  <td>
+                    <div style="display: flex; gap: 0.5rem">
+                      <button class="action-plus-btn" style="width: 32px; height: 32px; background: var(--glass-hover)" title="Download Initial File" onclick="window.downloadDataEntryFile(${de.id}, 'initial')">
+                        <i data-lucide="file-down" style="width: 14px"></i>
+                      </button>
+                      ${de.final_filename ? `
+                        <button class="action-plus-btn" style="width: 32px; height: 32px; background: rgba(16, 185, 129, 0.1); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.2)" title="Download Final File" onclick="window.downloadDataEntryFile(${de.id}, 'final')">
+                          <i data-lucide="file-check" style="width: 14px"></i>
+                        </button>
+                      ` : ''}
+                    </div>
+                  </td>
+                  <td>
+                    <div style="font-size: 0.85rem">In: ${escapeHTML(de.agent_assigned || '-')}</div>
+                    <div style="font-size: 0.85rem">Out: ${escapeHTML(de.agent_finished || '-')}</div>
+                  </td>
+                  <td>
+                    <div style="display: flex; gap: 0.5rem; justify-content: flex-end">
+                      <button class="action-plus-btn" style="background: ${de.system_tested ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)'}; color: ${de.system_tested ? '#10b981' : 'var(--text-muted)'}; border: 1px solid var(--glass-border); width: 34px; height: 34px;" title="System Tested" onclick="window.toggleDataEntryTested(${de.id})">
+                        <i data-lucide="shield-check" style="width: 14px"></i>
+                      </button>
+                      ${de.status !== 'Finished' ? `
+                        <button class="btn-primary" style="padding: 0.4rem 0.8rem; font-size: 0.75rem" onclick="window.openDataEntryFinishModal(${de.id})">Finish</button>
+                        <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 34px; height: 34px;" title="Return to Team" onclick="window.returnDataEntry(${de.id})">
+                          <i data-lucide="rotate-ccw" style="width: 14px"></i>
+                        </button>
+                      ` : ''}
+                      <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 34px; height: 34px;" title="Delete" onclick="window.deleteDataEntry(${de.id})">
+                        <i data-lucide="trash-2" style="width: 14px"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    `;
   },
   settings: () => `<div class="animate-fade-in"><h1>Settings</h1><p style="color: var(--text-muted)">Platform configuration coming soon...</p></div>`,
 };
@@ -940,6 +1057,8 @@ const switchView = async (viewName) => {
     await Promise.all([fetchReports(), fetchCustomers()]);
   } else if (viewName === 'tutorials') {
     await fetchTutorials();
+  } else if (viewName === 'data-entry') {
+    await fetchDataEntries();
   }
 
   viewContainer.innerHTML = views[viewName]();
@@ -1725,6 +1844,123 @@ document.getElementById('tutorial-form').onsubmit = async (e) => {
   }
 };
 
+// Data Entry Handlers
+window.openDataEntryAddModal = () => {
+  document.getElementById('data-entry-add-form').reset();
+  document.getElementById('data-entry-add-modal').style.display = 'flex';
+};
+
+window.openDataEntryFinishModal = (id) => {
+  const form = document.getElementById('data-entry-finish-form');
+  form.reset();
+  form.dataset.entryId = id;
+  document.getElementById('data-entry-finish-modal').style.display = 'flex';
+};
+
+window.downloadDataEntryFile = (id, type) => {
+  window.open(`${API_URL}/data-entries/${id}/file/${type}`, '_blank');
+};
+
+window.returnDataEntry = async (id) => {
+  if (!confirm('Return this task to the team due to errors?')) return;
+  try {
+    const res = await fetch(`${API_URL}/data-entries/${id}/return`, { method: 'PATCH' });
+    if (res.ok) {
+      await fetchDataEntries(true);
+      switchView('data-entry');
+    }
+  } catch (err) { console.error("Return Data Entry Error:", err); }
+};
+
+window.toggleDataEntryTested = async (id) => {
+  try {
+    const res = await fetch(`${API_URL}/data-entries/${id}/toggle-tested`, { method: 'PATCH' });
+    if (res.ok) {
+      await fetchDataEntries(true);
+      switchView('data-entry');
+    }
+  } catch (err) { console.error("Toggle Tested Error:", err); }
+};
+
+window.deleteDataEntry = async (id) => {
+  if (!confirm('Delete this task?')) return;
+  try {
+    const res = await fetch(`${API_URL}/data-entries/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      await fetchDataEntries(true);
+      switchView('data-entry');
+    }
+  } catch (err) { console.error("Delete Data Entry Error:", err); }
+};
+
+document.getElementById('close-de-add-modal').onclick = () => {
+  document.getElementById('data-entry-add-modal').style.display = 'none';
+};
+
+document.getElementById('close-de-finish-modal').onclick = () => {
+  document.getElementById('data-entry-finish-modal').style.display = 'none';
+};
+
+document.getElementById('data-entry-add-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const submitBtn = form.querySelector('button[type="submit"]');
+  
+  const payload = new FormData();
+  payload.append('customer_name', document.getElementById('de-customer-name').value.trim());
+  payload.append('agent_assigned', getCurrentAgent());
+  payload.append('file', document.getElementById('de-initial-file').files[0]);
+
+  try {
+    submitBtn.disabled = true;
+    submitBtn.innerText = 'Creating...';
+    const res = await fetch(`${API_URL}/data-entries/`, { method: 'POST', body: payload });
+    if (res.ok) {
+      await fetchDataEntries(true);
+      document.getElementById('data-entry-add-modal').style.display = 'none';
+      switchView('data-entry');
+    }
+  } catch (err) { console.error("Create Data Entry Error:", err); }
+  finally {
+    submitBtn.disabled = false;
+    submitBtn.innerText = 'Create Task';
+  }
+};
+
+document.getElementById('data-entry-finish-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const submitBtn = form.querySelector('button[type="submit"]');
+  const id = form.dataset.entryId;
+  
+  const payload = new FormData();
+  payload.append('agent_finished', getCurrentAgent());
+  payload.append('file', document.getElementById('de-final-file').files[0]);
+
+  try {
+    submitBtn.disabled = true;
+    submitBtn.innerText = 'Completing...';
+    const res = await fetch(`${API_URL}/data-entries/${id}/finish`, { method: 'POST', body: payload });
+    if (res.ok) {
+      await fetchDataEntries(true);
+      document.getElementById('data-entry-finish-modal').style.display = 'none';
+      switchView('data-entry');
+    }
+  } catch (err) { console.error("Finish Data Entry Error:", err); }
+  finally {
+    submitBtn.disabled = false;
+    submitBtn.innerText = 'Complete Task';
+  }
+};
+
+// Periodic notification update (every minute)
+setInterval(async () => {
+  if (currentView !== 'data-entry') {
+    await fetchDataEntries(true);
+  }
+}, 60000);
+
 // Start App: Start at dashboard, which will only fetch customers
 await loadQueries();
+await fetchDataEntries(); // Initial fetch for notification badge
 switchView('dashboard');

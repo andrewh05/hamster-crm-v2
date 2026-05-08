@@ -416,6 +416,115 @@ def delete_tutorial(tutorial_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Tutorial deleted"}
 
+# --- Data Entry Endpoints ---
+
+@app.get("/data-entries/", response_model=List[schemas.DataEntry])
+def get_data_entries(db: Session = Depends(get_db)):
+    return db.query(models.DataEntry).order_by(models.DataEntry.created_at.desc()).all()
+
+@app.post("/data-entries/", response_model=schemas.DataEntry)
+async def create_data_entry(
+    customer_name: str = Form(...),
+    agent_assigned: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    content = await file.read()
+    now = datetime.datetime.utcnow()
+    due_date = now + datetime.timedelta(days=2)
+    
+    db_entry = models.DataEntry(
+        customer_name=customer_name,
+        agent_assigned=agent_assigned,
+        status="Pending",
+        initial_file_data=content,
+        initial_filename=file.filename,
+        initial_mime_type=file.content_type,
+        created_at=now,
+        due_date=due_date
+    )
+    db.add(db_entry)
+    db.commit()
+    db.refresh(db_entry)
+    return db_entry
+
+@app.post("/data-entries/{entry_id}/finish", response_model=schemas.DataEntry)
+async def finish_data_entry(
+    entry_id: int,
+    agent_finished: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    db_entry = db.query(models.DataEntry).filter(models.DataEntry.id == entry_id).first()
+    if not db_entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    
+    content = await file.read()
+    db_entry.agent_finished = agent_finished
+    db_entry.status = "Finished"
+    db_entry.final_file_data = content
+    db_entry.final_filename = file.filename
+    db_entry.final_mime_type = file.content_type
+    
+    db.commit()
+    db.refresh(db_entry)
+    return db_entry
+
+@app.patch("/data-entries/{entry_id}/return", response_model=schemas.DataEntry)
+def return_data_entry(entry_id: int, db: Session = Depends(get_db)):
+    db_entry = db.query(models.DataEntry).filter(models.DataEntry.id == entry_id).first()
+    if not db_entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    
+    db_entry.status = "Returned"
+    db.commit()
+    db.refresh(db_entry)
+    return db_entry
+
+@app.patch("/data-entries/{entry_id}/toggle-tested", response_model=schemas.DataEntry)
+def toggle_tested_data_entry(entry_id: int, db: Session = Depends(get_db)):
+    db_entry = db.query(models.DataEntry).filter(models.DataEntry.id == entry_id).first()
+    if not db_entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    
+    db_entry.system_tested = 1 if db_entry.system_tested == 0 else 0
+    db.commit()
+    db.refresh(db_entry)
+    return db_entry
+
+@app.get("/data-entries/{entry_id}/file/{file_type}")
+def get_data_entry_file(entry_id: int, file_type: str, db: Session = Depends(get_db)):
+    db_entry = db.query(models.DataEntry).filter(models.DataEntry.id == entry_id).first()
+    if not db_entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    
+    if file_type == "initial":
+        data = db_entry.initial_file_data
+        filename = db_entry.initial_filename
+        mime = db_entry.initial_mime_type
+    else:
+        data = db_entry.final_file_data
+        filename = db_entry.final_filename
+        mime = db_entry.final_mime_type
+    
+    if not data:
+        raise HTTPException(status_code=404, detail="File not found")
+    
+    return Response(
+        content=data,
+        media_type=mime or "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+    )
+
+@app.delete("/data-entries/{entry_id}")
+def delete_data_entry(entry_id: int, db: Session = Depends(get_db)):
+    db_entry = db.query(models.DataEntry).filter(models.DataEntry.id == entry_id).first()
+    if not db_entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    db.delete(db_entry)
+    db.commit()
+    return {"message": "Entry deleted"}
+
 if __name__ == "__main__":
     import uvicorn
     # Initialize database only once in the main process
