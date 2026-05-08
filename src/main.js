@@ -538,20 +538,18 @@ const renderLinksAccountCard = (item) => {
   const itemId = Number(item.id);
 
   return `
-    <article class="resource-card">
-      <div class="resource-card-top">
-        <div class="resource-icon ${isAccount ? 'resource-icon-account' : 'resource-icon-link'}">
+    <div class="resource-list-item">
+      <div class="resource-list-icon ${isAccount ? 'resource-icon-account' : 'resource-icon-link'}">
           <i data-lucide="${isAccount ? 'key-round' : 'link'}"></i>
         </div>
-        <div style="min-width: 0">
+        <div class="resource-list-info">
           <div class="resource-type">${escapeHTML(item.item_type || 'Link')}${item.category ? ` / ${escapeHTML(item.category)}` : ''}</div>
-          <h2>${escapeHTML(item.title)}</h2>
+          <h3>${escapeHTML(item.title)}</h3>
+          ${notes ? `<p class="resource-list-notes">${escapeHTML(notes)}</p>` : ''}
         </div>
-      </div>
-
-      <div class="resource-fields">
+        <div class="resource-list-fields">
         ${url ? `
-          <div class="resource-field">
+          <div class="resource-list-field">
             <span>URL</span>
             <div>
               <a href="${escapeHTML(href)}" target="_blank" rel="noreferrer">${escapeHTML(url)}</a>
@@ -562,7 +560,7 @@ const renderLinksAccountCard = (item) => {
           </div>
         ` : ''}
         ${username ? `
-          <div class="resource-field">
+          <div class="resource-list-field">
             <span>Username</span>
             <div>
               <strong>${escapeHTML(username)}</strong>
@@ -573,7 +571,7 @@ const renderLinksAccountCard = (item) => {
           </div>
         ` : ''}
         ${password ? `
-          <div class="resource-field">
+          <div class="resource-list-field">
             <span>Password</span>
             <div>
               <strong>********</strong>
@@ -585,9 +583,7 @@ const renderLinksAccountCard = (item) => {
         ` : ''}
       </div>
 
-      ${notes ? `<p class="resource-notes">${escapeHTML(notes)}</p>` : ''}
-
-      <div class="resource-actions">
+      <div class="resource-list-actions">
         ${href ? `
           <button class="query-icon-btn" title="Open link" onclick="window.openResourceLink(${itemId})">
             <i data-lucide="external-link"></i>
@@ -603,23 +599,28 @@ const renderLinksAccountCard = (item) => {
           <i data-lucide="trash-2"></i>
         </button>
       </div>
-    </article>
+    </div>
   `;
 };
 
-const renderLinksAccountSection = ({ title, subtitle, icon, items, emptyText }) => `
+const renderLinksAccountSection = ({ title, subtitle, icon, items, emptyText, itemType }) => `
   <section class="resource-section">
     <div class="resource-section-header">
       <div>
         <h2><i data-lucide="${icon}"></i>${title}</h2>
         <p>${subtitle}</p>
       </div>
-      <span>${items.length}</span>
+      <div class="resource-section-actions">
+        <span class="resource-section-count">${items.length}</span>
+        <button class="resource-section-add-btn" onclick="window.openLinksAccountModal('', '${itemType}')">
+          <i data-lucide="plus"></i> Add ${itemType}
+        </button>
+      </div>
     </div>
     ${items.length === 0 ? `
       <div class="resource-section-empty">${emptyText}</div>
     ` : `
-      <div class="query-grid resource-grid">
+      <div class="resource-list">
         ${items.map(renderLinksAccountCard).join('')}
       </div>
     `}
@@ -632,15 +633,15 @@ const renderLinksAccountGrid = (query = '') => {
   if (typeFilter === 'All') {
     const links = getFilteredLinksAccounts(query, 'Link');
     const accounts = getFilteredLinksAccounts(query, 'Account');
-    const hasAnyMatch = links.length > 0 || accounts.length > 0;
 
-    return hasAnyMatch ? `
+    return `
       ${renderLinksAccountSection({
         title: 'Links',
         subtitle: 'Installers, downloads, dashboards, portals, and useful URLs.',
         icon: 'link',
         items: links,
         emptyText: 'No matching links.',
+        itemType: 'Link',
       })}
       ${renderLinksAccountSection({
         title: 'Accounts',
@@ -648,12 +649,8 @@ const renderLinksAccountGrid = (query = '') => {
         icon: 'key-round',
         items: accounts,
         emptyText: 'No matching accounts.',
+        itemType: 'Account',
       })}
-    ` : `
-      <div class="query-empty">
-        <i data-lucide="link"></i>
-        <span>No links or accounts found.</span>
-      </div>
     `;
   }
 
@@ -666,6 +663,7 @@ const renderLinksAccountGrid = (query = '') => {
     icon: typeFilter === 'Link' ? 'link' : 'key-round',
     items: filtered,
     emptyText: typeFilter === 'Link' ? 'No links found.' : 'No accounts found.',
+    itemType: typeFilter === 'Link' ? 'Link' : 'Account',
   });
 };
 
@@ -1134,19 +1132,14 @@ const views = {
     return `
     <div class="animate-fade-in">
       <div class="queries-hero resource-hero">
-        <div>
+        <div class="resource-title-block">
           <h1>Links & Accounts</h1>
           <p>${linksAccounts.length} saved item${linksAccounts.length === 1 ? '' : 's'} for installers, portals, and credentials</p>
         </div>
         ${renderLinksAccountTabs()}
-        <div class="queries-toolbar resource-toolbar">
-          <div class="query-search">
-            <i data-lucide="search"></i>
-            <input type="text" id="links-account-search" placeholder="Search links, accounts..." value="${escapeHTML(query)}">
-          </div>
-          <button class="btn-primary" onclick="window.openLinksAccountModal()">
-            <i data-lucide="plus"></i> Add
-          </button>
+        <div class="query-search resource-header-search">
+          <i data-lucide="search"></i>
+          <input type="text" id="links-account-search" placeholder="Search links, accounts..." value="${escapeHTML(query)}">
         </div>
       </div>
 
@@ -1896,11 +1889,12 @@ window.setLinksAccountTab = (value) => {
   updateLinksAccountGrid();
 };
 
-window.openLinksAccountModal = (id = '') => {
+window.openLinksAccountModal = (id = '', preferredType = '') => {
   const linksAccountModal = document.getElementById('links-account-modal-overlay');
   const form = document.getElementById('links-account-form');
   const item = getLinksAccountById(id);
-  const selectedType = item?.item_type || (window.linksAccountTypeFilter === 'Account' ? 'Account' : 'Link');
+  const selectedType = item?.item_type ||
+    (preferredType === 'Account' ? 'Account' : preferredType === 'Link' ? 'Link' : window.linksAccountTypeFilter === 'Account' ? 'Account' : 'Link');
 
   form.reset();
   form.dataset.itemId = item ? String(item.id) : '';
