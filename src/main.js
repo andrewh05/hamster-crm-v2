@@ -12,8 +12,6 @@ let querySnippets = [];
 let currentUser = null;
 let reportCustomerSearchTimer;
 let queriesApiAvailable = true;
-let customerSearchTimer;
-let bugSearchTimer;
 
 // Filter State
 window.customerSearchQuery = '';
@@ -173,6 +171,236 @@ const viewContainer = document.getElementById('view-container');
 const modal = document.getElementById('customer-modal');
 const customerForm = document.getElementById('customer-form');
 
+const getFilteredCustomers = (query = '') => {
+  const trimmedQuery = query.trim();
+  return trimmedQuery
+    ? customers.filter(customer => customerMatchesQuery(customer, trimmedQuery))
+    : customers;
+};
+
+const renderCustomerRows = (query = '') => {
+  const filtered = getFilteredCustomers(query);
+
+  return filtered.length === 0 ? `
+    <tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No customers found.</td></tr>
+  ` : filtered.map(cust => `
+    <tr>
+      <td>
+        <div class="customer-info">
+          <div class="customer-avatar">${escapeHTML(cust.name ? cust.name[0] : '?')}</div>
+          <div style="font-weight: 600">${escapeHTML(cust.name)}</div>
+        </div>
+      </td>
+      <td>
+        <div style="display: flex; align-items: center; gap: 0.5rem">
+          <div style="font-size: 0.9rem; color: var(--text-muted)">${escapeHTML(cust.email)}</div>
+          <button class="copy-btn" onclick="window.copyToClipboard('${cust.email}', this)">
+            <i data-lucide="copy" style="width: 14px"></i>
+          </button>
+        </div>
+      </td>
+      <td><div style="font-weight: 500">${escapeHTML(cust.company || '-')}</div></td>
+      <td><div style="font-size: 0.9rem">${escapeHTML(cust.location || '-')}</div></td>
+      <td>
+        <div style="display: flex; align-items: center; gap: 0.5rem">
+          <div style="font-size: 0.9rem">${escapeHTML(cust.phone || '-')}</div>
+        </div>
+      </td>
+      <td>
+        <div class="action-menu-container" style="display: flex; gap: 0.65rem; align-items: center; justify-content: flex-end; padding-right: 1rem">
+          <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.05); color: var(--text-main); box-shadow: none; border: 1px solid var(--glass-border); width: 34px; height: 34px;" title="Copy Full Info" onclick="window.copyFullInfo(${cust.id}, this)">
+            <i data-lucide="clipboard-list" style="width: 14px"></i>
+          </button>
+          <button class="action-plus-btn" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.2); box-shadow: none; width: 34px; height: 34px;" title="Web Credentials" onclick="window.copyWebCredentials(${cust.id}, this)">
+            <i data-lucide="globe" style="width: 14px"></i>
+          </button>
+          <button class="action-plus-btn" style="width: 34px; height: 34px;" onclick="window.toggleActionMenu(event, ${cust.id})">
+            <i data-lucide="plus" style="width: 14px"></i>
+          </button>
+          <div class="action-dropdown" id="menu-${cust.id}">
+            <button onclick="window.editCustomer(${cust.id})"><i data-lucide="edit-3"></i> Edit Details</button>
+            <button onclick="window.setAdvancedInfo(${cust.id})"><i data-lucide="settings-2"></i> Advanced Info</button>
+            <button class="delete-opt" onclick="window.deleteCustomer(${cust.id})"><i data-lucide="trash-2"></i> Delete</button>
+          </div>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+};
+
+const updateCustomerTable = () => {
+  const tableBody = document.getElementById('customer-table-body');
+  if (!tableBody) return;
+
+  tableBody.innerHTML = renderCustomerRows(window.customerSearchQuery || '');
+  lucide.createIcons();
+};
+
+const getFilteredBugs = () => {
+  const query = (window.bugSearchQuery || '').trim().toLowerCase();
+  const statusFilter = window.bugStatusFilter || 'All';
+  const severityFilter = window.bugSeverityFilter || 'All';
+
+  return bugs.filter((bug) => {
+    const matchesQuery = !query ||
+      String(bug.title || '').toLowerCase().includes(query) ||
+      String(bug.description || '').toLowerCase().includes(query) ||
+      String(bug.agent_name || '').toLowerCase().includes(query);
+
+    const matchesStatus = statusFilter === 'All' || bug.status === statusFilter;
+    const matchesSeverity = severityFilter === 'All' || bug.severity === severityFilter;
+
+    return matchesQuery && matchesStatus && matchesSeverity;
+  });
+};
+
+const renderBugRows = () => {
+  const filtered = getFilteredBugs();
+
+  return filtered.length === 0 ? `<tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No matching bugs found.</td></tr>` :
+    filtered.map(bug => `
+      <tr>
+        <td>
+          <div style="font-weight: 600; margin-bottom: 0.25rem">${escapeHTML(bug.title)}</div>
+          <div style="font-size: 0.85rem; color: var(--text-muted); max-width: 400px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHTML(bug.description)}</div>
+        </td>
+        <td><div style="font-size: 0.9rem">${escapeHTML(bug.agent_name || 'System')}</div></td>
+        <td>
+          <span class="severity-badge" style="
+            padding: 4px 10px;
+            border-radius: 50px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: ${
+              bug.severity === 'Critical' ? 'rgba(239, 68, 68, 0.1)' :
+              bug.severity === 'High' ? 'rgba(245, 158, 11, 0.1)' :
+              bug.severity === 'Medium' ? 'rgba(59, 130, 246, 0.1)' : 'rgba(16, 185, 129, 0.1)'
+            };
+            color: ${
+              bug.severity === 'Critical' ? '#ef4444' :
+              bug.severity === 'High' ? '#f59e11' :
+              bug.severity === 'Medium' ? '#3b82f6' : '#10b981'
+            };
+            border: 1px solid ${
+              bug.severity === 'Critical' ? 'rgba(239, 68, 68, 0.2)' :
+              bug.severity === 'High' ? 'rgba(245, 158, 11, 0.2)' :
+              bug.severity === 'Medium' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(16, 185, 129, 0.2)'
+            };
+          ">${escapeHTML(bug.severity)}</span>
+        </td>
+        <td>
+          <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem">
+            <div style="width: 8px; height: 8px; border-radius: 50%; background: ${bug.status === 'Solved' ? '#10b981' : '#ef4444'}"></div>
+            <span style="color: ${bug.status === 'Solved' ? '#10b981' : '#ef4444'}; font-weight: 500">${escapeHTML(bug.status)}</span>
+          </div>
+        </td>
+        <td><div style="font-size: 0.9rem; color: var(--text-muted)">${escapeHTML(bug.date)}</div></td>
+        <td>
+          <div style="display: flex; gap: 0.5rem; justify-content: flex-end">
+            <button class="action-plus-btn" style="background: ${bug.status === 'Solved' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)'}; color: ${bug.status === 'Solved' ? '#10b981' : 'var(--text-main)'}; border: 1px solid var(--glass-border); width: 34px; height: 34px;" title="${bug.status === 'Solved' ? 'Reopen' : 'Mark as Solved'}" onclick="window.toggleBugStatus(${bug.id})">
+              <i data-lucide="${bug.status === 'Solved' ? 'rotate-ccw' : 'check-circle'}" style="width: 14px"></i>
+            </button>
+            <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 34px; height: 34px;" title="Delete" onclick="window.deleteBug(${bug.id})">
+              <i data-lucide="trash-2" style="width: 14px"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+};
+
+const updateBugTable = () => {
+  const tableBody = document.getElementById('bug-table-body');
+  if (!tableBody) return;
+
+  tableBody.innerHTML = renderBugRows();
+  lucide.createIcons();
+};
+
+const getFilteredReports = (query = '') => {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (!normalizedQuery) return reports;
+
+  return reports.filter((report) => {
+    const customer = report.customer || customers.find(c => String(c.id) === String(report.customer_id)) || {};
+    const searchable = [
+      report.id,
+      report.title,
+      report.description,
+      report.troubleshooting,
+      report.written_by,
+      report.created_at,
+      customer.id,
+      customer.name,
+      customer.email,
+      customer.company,
+      customer.phone,
+      customer.location,
+      customer.telegram,
+      customer.chatid,
+      customer.webpass,
+      ...(customer.anydesks || []),
+    ].filter(Boolean).join(' ').toLowerCase();
+    return searchable.includes(normalizedQuery);
+  });
+};
+
+const renderReportRows = (query = '') => {
+  const filtered = getFilteredReports(query);
+
+  return filtered.length === 0 ? `<tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No reports found.</td></tr>` :
+    filtered.map((report) => {
+      const customer = report.customer || customers.find(c => String(c.id) === String(report.customer_id)) || {};
+      const images = report.images || [];
+
+      return `
+        <tr>
+          <td>
+            <div style="font-weight: 600; margin-bottom: 0.35rem">${escapeHTML(report.title)}</div>
+            <div class="report-description">${escapeHTML(report.description || '')}</div>
+            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.5rem">${formatDateTime(report.created_at)}</div>
+          </td>
+          <td>
+            <div class="customer-info">
+              <div class="customer-avatar">${escapeHTML((customer.name || '?')[0])}</div>
+              <div>
+                <div style="font-weight: 600">${escapeHTML(customer.name || 'Unknown customer')}</div>
+                <div style="font-size: 0.85rem; color: var(--text-muted)">${escapeHTML(customer.company || customer.email || `ID ${report.customer_id}`)}</div>
+              </div>
+            </div>
+          </td>
+          <td><div style="font-size: 0.9rem">${escapeHTML(report.written_by)}</div></td>
+          <td><div class="report-description">${escapeHTML(report.troubleshooting || '')}</div></td>
+          <td>
+            ${images.length === 0 ? `<span style="color: var(--text-muted); font-size: 0.85rem">No images</span>` : `
+              <div class="report-image-strip">
+                ${images.slice(0, 4).map(img => `
+                  <button class="report-image-btn" onclick="window.openReportImage(${report.id}, ${img.id})" title="${escapeHTML(img.filename || 'Open image')}">
+                    <img src="${API_URL}/reports/${report.id}/images/${img.id}" alt="${escapeHTML(img.filename || 'Report image')}">
+                  </button>
+                `).join('')}
+                ${images.length > 4 ? `<span class="report-image-count">+${images.length - 4}</span>` : ''}
+              </div>
+            `}
+          </td>
+          <td style="text-align: right">
+            <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 34px; height: 34px;" title="Delete" onclick="window.deleteReport(${report.id})">
+              <i data-lucide="trash-2" style="width: 14px"></i>
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+};
+
+const updateReportTable = () => {
+  const tableBody = document.getElementById('report-table-body');
+  if (!tableBody) return;
+
+  tableBody.innerHTML = renderReportRows(window.reportSearchQuery || '');
+  lucide.createIcons();
+};
+
 const renderQueryCard = (query) => {
   const id = escapeHTML(String(query.id));
   const sql = query.sql || '';
@@ -329,7 +557,6 @@ const views = {
   },
   customers: () => {
     const query = window.customerSearchQuery || '';
-    const filtered = customers.filter(c => !query.trim() || customerMatchesQuery(c, query));
 
     return `
     <div class="animate-fade-in">
@@ -358,71 +585,15 @@ const views = {
               <th style="text-align: right; padding-right: 2rem">Actions</th>
             </tr>
           </thead>
-          <tbody id="customer-table-body">
-            ${filtered.map(cust => `
-              <tr>
-                <td>
-                  <div class="customer-info">
-                    <div class="customer-avatar">${cust.name ? cust.name[0] : '?'}</div>
-                    <div style="font-weight: 600">${cust.name}</div>
-                  </div>
-                </td>
-                <td>
-                  <div style="display: flex; align-items: center; gap: 0.5rem">
-                    <div style="font-size: 0.9rem; color: var(--text-muted)">${cust.email}</div>
-                    <button class="copy-btn" onclick="window.copyToClipboard('${cust.email}', this)">
-                      <i data-lucide="copy" style="width: 14px"></i>
-                    </button>
-                  </div>
-                </td>
-                <td><div style="font-weight: 500">${cust.company || '-'}</div></td>
-                <td><div style="font-size: 0.9rem">${cust.location || '-'}</div></td>
-                <td>
-                  <div style="display: flex; align-items: center; gap: 0.5rem">
-                    <div style="font-size: 0.9rem">${cust.phone || '-'}</div>
-                  </div>
-                </td>
-                <td>
-                    <div class="action-menu-container" style="display: flex; gap: 0.65rem; align-items: center; justify-content: flex-end; padding-right: 1rem">
-                      <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.05); color: var(--text-main); box-shadow: none; border: 1px solid var(--glass-border); width: 34px; height: 34px;" title="Copy Full Info" onclick="window.copyFullInfo(${cust.id}, this)">
-                        <i data-lucide="clipboard-list" style="width: 14px"></i>
-                      </button>
-                      <button class="action-plus-btn" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.2); box-shadow: none; width: 34px; height: 34px;" title="Web Credentials" onclick="window.copyWebCredentials(${cust.id}, this)">
-                        <i data-lucide="globe" style="width: 14px"></i>
-                      </button>
-                      <button class="action-plus-btn" style="width: 34px; height: 34px;" onclick="window.toggleActionMenu(event, ${cust.id})">
-                        <i data-lucide="plus" style="width: 14px"></i>
-                      </button>
-                      <div class="action-dropdown" id="menu-${cust.id}">
-                        <button onclick="window.editCustomer(${cust.id})"><i data-lucide="edit-3"></i> Edit Details</button>
-                        <button onclick="window.setAdvancedInfo(${cust.id})"><i data-lucide="settings-2"></i> Advanced Info</button>
-                        <button class="delete-opt" onclick="window.deleteCustomer(${cust.id})"><i data-lucide="trash-2"></i> Delete</button>
-                      </div>
-                    </div>
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
+          <tbody id="customer-table-body">${renderCustomerRows(query)}</tbody>
         </table>
       </div>
     </div>
   `;
   },
   bugs: () => {
-    const query = (window.bugSearchQuery || '').toLowerCase();
     const statusFilter = window.bugStatusFilter || 'All';
     const severityFilter = window.bugSeverityFilter || 'All';
-
-    const filtered = bugs.filter(bug => {
-      const matchesQuery = !query || 
-        bug.title.toLowerCase().includes(query) || 
-        (bug.description || '').toLowerCase().includes(query);
-      
-      const matchesStatus = statusFilter === 'All' || bug.status === statusFilter;
-      const matchesSeverity = severityFilter === 'All' || bug.severity === severityFilter;
-      
-      return matchesQuery && matchesStatus && matchesSeverity;
-    });
 
     return `
     <div class="animate-fade-in">
@@ -477,58 +648,7 @@ const views = {
               <th style="text-align: right">Actions</th>
             </tr>
           </thead>
-          <tbody>
-            ${filtered.length === 0 ? `<tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No matching bugs found.</td></tr>` : 
-              filtered.map(bug => `
-              <tr>
-                <td>
-                  <div style="font-weight: 600; margin-bottom: 0.25rem">${escapeHTML(bug.title)}</div>
-                  <div style="font-size: 0.85rem; color: var(--text-muted); max-width: 400px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHTML(bug.description)}</div>
-                </td>
-                <td><div style="font-size: 0.9rem">${escapeHTML(bug.agent_name || 'System')}</div></td>
-                <td>
-                  <span class="severity-badge" style="
-                    padding: 4px 10px; 
-                    border-radius: 50px; 
-                    font-size: 0.75rem; 
-                    font-weight: 600;
-                    background: ${
-                      bug.severity === 'Critical' ? 'rgba(239, 68, 68, 0.1)' : 
-                      bug.severity === 'High' ? 'rgba(245, 158, 11, 0.1)' : 
-                      bug.severity === 'Medium' ? 'rgba(59, 130, 246, 0.1)' : 'rgba(16, 185, 129, 0.1)'
-                    };
-                    color: ${
-                      bug.severity === 'Critical' ? '#ef4444' : 
-                      bug.severity === 'High' ? '#f59e11' : 
-                      bug.severity === 'Medium' ? '#3b82f6' : '#10b981'
-                    };
-                    border: 1px solid ${
-                      bug.severity === 'Critical' ? 'rgba(239, 68, 68, 0.2)' : 
-                      bug.severity === 'High' ? 'rgba(245, 158, 11, 0.2)' : 
-                      bug.severity === 'Medium' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(16, 185, 129, 0.2)'
-                    };
-                  ">${bug.severity}</span>
-                </td>
-                <td>
-                  <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem">
-                    <div style="width: 8px; height: 8px; border-radius: 50%; background: ${bug.status === 'Solved' ? '#10b981' : '#ef4444'}"></div>
-                    <span style="color: ${bug.status === 'Solved' ? '#10b981' : '#ef4444'}; font-weight: 500">${bug.status}</span>
-                  </div>
-                </td>
-                <td><div style="font-size: 0.9rem; color: var(--text-muted)">${bug.date}</div></td>
-                <td>
-                  <div style="display: flex; gap: 0.5rem; justify-content: flex-end">
-                    <button class="action-plus-btn" style="background: ${bug.status === 'Solved' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)'}; color: ${bug.status === 'Solved' ? '#10b981' : 'var(--text-main)'}; border: 1px solid var(--glass-border); width: 34px; height: 34px;" title="${bug.status === 'Solved' ? 'Reopen' : 'Mark as Solved'}" onclick="window.toggleBugStatus(${bug.id})">
-                      <i data-lucide="${bug.status === 'Solved' ? 'rotate-ccw' : 'check-circle'}" style="width: 14px"></i>
-                    </button>
-                    <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 34px; height: 34px;" title="Delete" onclick="window.deleteBug(${bug.id})">
-                      <i data-lucide="trash-2" style="width: 14px"></i>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
+          <tbody id="bug-table-body">${renderBugRows()}</tbody>
         </table>
       </div>
     </div>
@@ -536,31 +656,6 @@ const views = {
   },
   reports: () => {
     const query = window.reportSearchQuery || '';
-    const normalizedQuery = query.trim().toLowerCase();
-    const filtered = reports.filter((report) => {
-      if (!normalizedQuery) return true;
-      const customer = report.customer || customers.find(c => c.id === report.customer_id) || {};
-      const searchable = [
-        report.id,
-        report.title,
-        report.description,
-        report.troubleshooting,
-        report.written_by,
-        report.created_at,
-        customer.id,
-        customer.name,
-        customer.email,
-        customer.company,
-        customer.phone,
-        customer.location,
-        customer.telegram,
-        customer.chatid,
-        customer.webpass,
-        ...(customer.anydesks || []),
-      ].filter(Boolean).join(' ').toLowerCase();
-      return searchable.includes(normalizedQuery);
-    });
-
     const customerCount = new Set(reports.map(report => report.customer_id)).size;
     const reportsWithImages = reports.filter(report => (report.images || []).length > 0).length;
 
@@ -617,49 +712,7 @@ const views = {
               <th style="text-align: right">Actions</th>
             </tr>
           </thead>
-          <tbody>
-            ${filtered.length === 0 ? `<tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted)">No reports found.</td></tr>` :
-              filtered.map((report) => {
-                const customer = report.customer || customers.find(c => String(c.id) === String(report.customer_id)) || {};
-                const images = report.images || [];
-                return `
-                <tr>
-                  <td>
-                    <div style="font-weight: 600; margin-bottom: 0.35rem">${escapeHTML(report.title)}</div>
-                    <div class="report-description">${escapeHTML(report.description || '')}</div>
-                    <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.5rem">${formatDateTime(report.created_at)}</div>
-                  </td>
-                  <td>
-                    <div class="customer-info">
-                      <div class="customer-avatar">${escapeHTML((customer.name || '?')[0])}</div>
-                      <div>
-                        <div style="font-weight: 600">${escapeHTML(customer.name || 'Unknown customer')}</div>
-                        <div style="font-size: 0.85rem; color: var(--text-muted)">${escapeHTML(customer.company || customer.email || `ID ${report.customer_id}`)}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td><div style="font-size: 0.9rem">${escapeHTML(report.written_by)}</div></td>
-                  <td><div class="report-description">${escapeHTML(report.troubleshooting || '')}</div></td>
-                  <td>
-                    ${images.length === 0 ? `<span style="color: var(--text-muted); font-size: 0.85rem">No images</span>` : `
-                      <div class="report-image-strip">
-                        ${images.slice(0, 4).map(img => `
-                          <button class="report-image-btn" onclick="window.openReportImage(${report.id}, ${img.id})" title="${escapeHTML(img.filename || 'Open image')}">
-                            <img src="${API_URL}/reports/${report.id}/images/${img.id}" alt="${escapeHTML(img.filename || 'Report image')}">
-                          </button>
-                        `).join('')}
-                        ${images.length > 4 ? `<span class="report-image-count">+${images.length - 4}</span>` : ''}
-                      </div>
-                    `}
-                  </td>
-                  <td style="text-align: right">
-                    <button class="action-plus-btn" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); width: 34px; height: 34px;" title="Delete" onclick="window.deleteReport(${report.id})">
-                      <i data-lucide="trash-2" style="width: 14px"></i>
-                    </button>
-                  </td>
-                </tr>
-              `}).join('')}
-          </tbody>
+          <tbody id="report-table-body">${renderReportRows(query)}</tbody>
         </table>
       </div>
     </div>
@@ -723,28 +776,8 @@ const switchView = async (viewName) => {
   const searchInput = document.getElementById('customer-search');
   if (searchInput) {
     searchInput.oninput = (e) => {
-      const q = e.target.value.trim();
-      window.customerSearchQuery = q;
-      clearTimeout(customerSearchTimer);
-      
-      customerSearchTimer = setTimeout(async () => {
-        try {
-          if (q.length > 1) {
-            const res = await fetch(`${API_URL}/customers/search/?q=${encodeURIComponent(q)}`);
-            if (res.ok) {
-              const matches = await res.json();
-              if (window.customerSearchQuery === q) {
-                switchView('customers');
-              }
-            }
-          } else {
-            switchView('customers');
-          }
-        } catch (err) {
-          console.error("Search Error:", err);
-          switchView('customers');
-        }
-      }, 300);
+      window.customerSearchQuery = e.target.value;
+      updateCustomerTable();
     };
   }
 
@@ -752,9 +785,7 @@ const switchView = async (viewName) => {
   if (reportSearchInput) {
     reportSearchInput.oninput = (e) => {
       window.reportSearchQuery = e.target.value;
-      switchView('reports');
-      document.getElementById('report-search').focus();
-      document.getElementById('report-search').setSelectionRange(e.target.value.length, e.target.value.length);
+      updateReportTable();
     };
   }
 
@@ -770,15 +801,7 @@ const switchView = async (viewName) => {
   if (bugSearchInput) {
     bugSearchInput.oninput = (e) => {
       window.bugSearchQuery = e.target.value;
-      clearTimeout(bugSearchTimer);
-      bugSearchTimer = setTimeout(() => {
-        switchView('bugs');
-        const input = document.getElementById('bug-search');
-        if (input) {
-          input.focus();
-          input.setSelectionRange(e.target.value.length, e.target.value.length);
-        }
-      }, 300);
+      updateBugTable();
     };
   }
 
@@ -786,7 +809,7 @@ const switchView = async (viewName) => {
   if (bugStatusFilter) {
     bugStatusFilter.onchange = (e) => {
       window.bugStatusFilter = e.target.value;
-      switchView('bugs');
+      updateBugTable();
     };
   }
 
@@ -794,7 +817,7 @@ const switchView = async (viewName) => {
   if (bugSeverityFilter) {
     bugSeverityFilter.onchange = (e) => {
       window.bugSeverityFilter = e.target.value;
-      switchView('bugs');
+      updateBugTable();
     };
   }
 };
