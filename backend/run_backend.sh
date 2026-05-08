@@ -26,6 +26,6 @@ echo "Installing dependencies from backend/requirements.txt..."
     exit 1
 }
 
-# 4. Run the FastAPI backend
-echo "Starting Hamster CRM Backend on http://0.0.0.0:8000..."
+echo "Starting Hamster CRM Backend with 4 workers..."
+# Run the main module which handles DB initialization and starts uvicorn with 4 workers
 "$PYTHON_PATH" -m backend.main

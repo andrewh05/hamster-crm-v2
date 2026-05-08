@@ -12,6 +12,15 @@ let querySnippets = [];
 let currentUser = null;
 let reportCustomerSearchTimer;
 let queriesApiAvailable = true;
+let customerSearchTimer;
+
+// Cache timestamps to prevent redundant fetching
+let lastFetch = {
+  customers: 0,
+  bugs: 0,
+  reports: 0
+};
+const CACHE_TTL = 30000; // 30 seconds
 
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;',
@@ -116,60 +125,39 @@ const getCurrentAgent = () => {
   return currentUser ? currentUser.full_name : 'System Agent';
 };
 
-// Login Handler
-const loginForm = document.getElementById('login-form');
-if (loginForm) {
-  loginForm.onsubmit = async (e) => {
-    e.preventDefault();
-    const username = document.getElementById('login-user').value;
-    const password = document.getElementById('login-pass').value;
-    const errorEl = document.getElementById('login-error');
-
-    try {
-      const res = await fetch(`${API_URL}/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        currentUser = data.user;
-        document.getElementById('login-screen').style.display = 'none';
-        
-        // Update Profile UI
-        const profileName = document.querySelector('.user-profile span');
-        if (profileName) profileName.innerText = currentUser.full_name;
-        
-        await fetchData();
-        switchView('dashboard');
-      } else {
-        errorEl.innerText = "Invalid username or password";
-        errorEl.style.display = 'block';
-      }
-    } catch (err) {
-      errorEl.innerText = "Connection error. Is the server running?";
-      errorEl.style.display = 'block';
-    }
-  };
-}
-
-const fetchData = async () => {
+// Modular Fetching Logic
+const fetchCustomers = async (force = false) => {
+  if (!force && Date.now() - lastFetch.customers < CACHE_TTL && customers.length > 0) return;
   try {
-    const custRes = await fetch(`${API_URL}/customers/`);
-    customers = await custRes.json();
-    
-    const bugRes = await fetch(`${API_URL}/bugs/`);
-    bugs = await bugRes.json();
+    const res = await fetch(`${API_URL}/customers/`);
+    if (res.ok) {
+      customers = await res.json();
+      lastFetch.customers = Date.now();
+    }
+  } catch (err) { console.error("Customer Fetch Error:", err); }
+};
 
-    const reportRes = await fetch(`${API_URL}/reports/`);
-    reports = await reportRes.json();
-  } catch (err) {
-    console.error("API Error:", err);
-  }
+const fetchBugs = async (force = false) => {
+  if (!force && Date.now() - lastFetch.bugs < CACHE_TTL && bugs.length > 0) return;
+  try {
+    const res = await fetch(`${API_URL}/bugs/`);
+    if (res.ok) {
+      bugs = await res.json();
+      lastFetch.bugs = Date.now();
+    }
+  } catch (err) { console.error("Bug Fetch Error:", err); }
+};
 
-  await loadQueries();
-}
+const fetchReports = async (force = false) => {
+  if (!force && Date.now() - lastFetch.reports < CACHE_TTL && reports.length > 0) return;
+  try {
+    const res = await fetch(`${API_URL}/reports/`);
+    if (res.ok) {
+      reports = await res.json();
+      lastFetch.reports = Date.now();
+    }
+  } catch (err) { console.error("Report Fetch Error:", err); }
+};
 
 // DOM Elements
 const viewContainer = document.getElementById('view-container');
@@ -638,8 +626,21 @@ const views = {
 
 // Navigation
 let currentView = 'dashboard';
-const switchView = (viewName) => {
+const switchView = async (viewName) => {
   currentView = viewName;
+  
+  // Strict On-Demand Loading: ONLY fetch what is visible
+  if (viewName === 'dashboard') {
+    await fetchCustomers(); // Dashboard only strictly needs customers for the "Recent" list
+  } else if (viewName === 'customers') {
+    await fetchCustomers();
+  } else if (viewName === 'bugs') {
+    await fetchBugs();
+  } else if (viewName === 'reports') {
+    // Reports need customers to show names correctly
+    await Promise.all([fetchReports(), fetchCustomers()]);
+  }
+
   viewContainer.innerHTML = views[viewName]();
   lucide.createIcons();
 
@@ -653,10 +654,28 @@ const switchView = (viewName) => {
   const searchInput = document.getElementById('customer-search');
   if (searchInput) {
     searchInput.oninput = (e) => {
-      window.customerSearchQuery = e.target.value;
-      switchView('customers');
-      document.getElementById('customer-search').focus();
-      document.getElementById('customer-search').setSelectionRange(e.target.value.length, e.target.value.length);
+      const q = e.target.value.trim();
+      window.customerSearchQuery = q;
+      clearTimeout(customerSearchTimer);
+      
+      customerSearchTimer = setTimeout(async () => {
+        try {
+          if (q.length > 1) {
+            const res = await fetch(`${API_URL}/customers/search/?q=${encodeURIComponent(q)}`);
+            if (res.ok) {
+              const matches = await res.json();
+              if (window.customerSearchQuery === q) {
+                switchView('customers');
+              }
+            }
+          } else {
+            switchView('customers');
+          }
+        } catch (err) {
+          console.error("Search Error:", err);
+          switchView('customers');
+        }
+      }, 300);
     };
   }
 
@@ -703,7 +722,7 @@ window.toggleBugStatus = async (id) => {
   if (bug) {
     const newStatus = bug.status === 'Solved' ? 'Open' : 'Solved';
     await fetch(`${API_URL}/bugs/${id}/status?status=${newStatus}`, { method: 'PATCH' });
-    await fetchData();
+    await fetchBugs(true); 
     switchView('bugs');
   }
 };
@@ -711,7 +730,7 @@ window.toggleBugStatus = async (id) => {
 window.deleteBug = async (id) => {
   if (confirm('Are you sure?')) {
     await fetch(`${API_URL}/bugs/${id}`, { method: 'DELETE' });
-    await fetchData();
+    await fetchBugs(true);
     switchView('bugs');
   }
 };
@@ -735,9 +754,17 @@ window.toggleActionMenu = (event, id) => {
 
 window.deleteCustomer = async (id) => {
   if (confirm('Delete customer?')) {
-    await fetch(`${API_URL}/customers/${id}`, { method: 'DELETE' });
-    await fetchData();
-    switchView(currentView);
+    try {
+      const res = await fetch(`${API_URL}/customers/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        await fetchCustomers(true);
+        switchView(currentView);
+      } else {
+        alert('Failed to delete customer');
+      }
+    } catch (err) {
+      console.error("Delete Error:", err);
+    }
   }
 };
 
@@ -873,11 +900,11 @@ window.deleteReport = async (id) => {
   try {
     const response = await fetch(`${API_URL}/reports/${id}`, { method: 'DELETE' });
     if (!response.ok) throw new Error(await response.text());
-    await fetchData();
+    await fetchReports(true);
     switchView('reports');
   } catch (err) {
     console.error('Delete Report Error:', err);
-    alert('Could not delete the report. Check the backend route and try again.');
+    alert('Could not delete the report.');
   }
 };
 
@@ -953,7 +980,7 @@ document.getElementById('report-form').onsubmit = async (e) => {
   const submitButton = form.querySelector('button[type="submit"]');
 
   if (!customerId) {
-    document.getElementById('report-customer-matches').innerHTML = '<div class="report-customer-empty">Select a customer from the search results first.</div>';
+    document.getElementById('report-customer-matches').innerHTML = '<div class="report-customer-empty">Select a customer first.</div>';
     return;
   }
 
@@ -971,12 +998,12 @@ document.getElementById('report-form').onsubmit = async (e) => {
     const response = await fetch(`${API_URL}/reports/`, { method: 'POST', body: payload });
     if (!response.ok) throw new Error(await response.text());
 
-    await fetchData();
+    await fetchReports(true);
     document.getElementById('report-modal-overlay').style.display = 'none';
     switchView('reports');
   } catch (err) {
     console.error('Save Report Error:', err);
-    alert('Could not save the report. Make sure the backend has the POST /reports/ route deployed.');
+    alert('Could not save report.');
   } finally {
     submitButton.disabled = false;
     submitButton.innerText = 'Save Report';
@@ -1018,21 +1045,202 @@ document.getElementById('bug-form').onsubmit = async (e) => {
     description: document.getElementById('bug-desc').value,
     severity: document.getElementById('bug-severity').value,
   };
-  await fetch(`${API_URL}/bugs/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
+  try {
+    const res = await fetch(`${API_URL}/bugs/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      await fetchBugs(true);
+      document.getElementById('bug-modal-overlay').style.display = 'none';
+      switchView('bugs');
+    }
+  } catch (err) {
+    console.error("Bug Error:", err);
+  }
+};
+
+customerForm.onsubmit = async (e) => {
+  e.preventDefault();
+  const editingId = customerForm.dataset.editingId;
+
+  const customerData = {
+    name: document.getElementById('cust-name').value,
+    email: document.getElementById('cust-email').value,
+    company: document.getElementById('cust-company').value,
+    phone: document.getElementById('cust-phone').value,
+    location: document.getElementById('cust-location').value,
+  };
+
+  try {
+    if (editingId) {
+      const cust = customers.find(c => String(c.id) === String(editingId));
+      const payload = { 
+        ...cust, 
+        ...customerData,
+        anydesks: cust.anydesks || []
+      };
+      
+      const res = await fetch(`${API_URL}/customers/${editingId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('Update failed');
+      delete customerForm.dataset.editingId;
+    } else {
+      const payload = { 
+        ...customerData, 
+        id: Date.now(),
+        telegram: "",
+        chatid: "",
+        webpass: "12345678",
+        anydesks: []
+      };
+      
+      const res = await fetch(`${API_URL}/customers/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('Create failed');
+    }
+    
+    await fetchCustomers(true);
+    modal.style.display = 'none';
+    customerForm.reset();
+    document.querySelector('#customer-modal h2').innerText = 'Add New Customer';
+    switchView(currentView);
+  } catch (err) {
+    console.error("Save Error:", err);
+    alert('Failed to save customer.');
+  }
+};
+
+window.editCustomer = (id) => {
+  const cust = customers.find(c => String(c.id) === String(id));
+  if (!cust) return;
+
+  document.getElementById('cust-name').value = cust.name;
+  document.getElementById('cust-email').value = cust.email;
+  document.getElementById('cust-company').value = cust.company || '';
+  document.getElementById('cust-phone').value = cust.phone || '';
+  document.getElementById('cust-location').value = cust.location || '';
+
+  customerForm.dataset.editingId = id;
+  document.querySelector('#customer-modal h2').innerText = 'Edit Customer Details';
+  modal.style.display = 'flex';
+};
+
+window.copyFullInfo = (id, element) => {
+  const cust = customers.find(c => String(c.id) === String(id));
+  if (!cust) return;
+
+  let text = `${cust.name}\n${cust.company || '-'}\n${cust.location || '-'}\n${cust.phone || '-'}\n${cust.email}`;
+  if (cust.telegram || cust.chatid) {
+    text += `\nTelegram: ${cust.telegram || '-'}\nChat ID: ${cust.chatid || '-'}`;
+  }
+  if (cust.anydesks && cust.anydesks.length > 0) {
+    text += `\nAnyDesk: ${cust.anydesks.join(' / ')}`;
+  }
+
+  navigator.clipboard.writeText(text).then(() => {
+    const original = element.innerHTML;
+    element.innerHTML = '<i data-lucide="check" style="width: 14px; color: var(--primary)"></i>';
+    lucide.createIcons();
+    setTimeout(() => { element.innerHTML = original; lucide.createIcons(); }, 2000);
   });
-  await fetchData();
-  document.getElementById('bug-modal-overlay').style.display = 'none';
-  switchView('bugs');
+};
+
+window.copyWebCredentials = (id, element) => {
+  const cust = customers.find(c => String(c.id) === String(id));
+  if (!cust) return;
+
+  const text = `Link: https://hamsterpos.menu/login\nUser: ${cust.email}\nPass: ${cust.webpass || '12345678'}`;
+  navigator.clipboard.writeText(text).then(() => {
+    const original = element.innerHTML;
+    element.innerHTML = '<i data-lucide="check" style="width: 14px; color: var(--primary)"></i>';
+    lucide.createIcons();
+    setTimeout(() => { element.innerHTML = original; lucide.createIcons(); }, 2000);
+  });
+};
+
+window.setAdvancedInfo = (id) => {
+  const cust = customers.find(c => String(c.id) === String(id));
+  if (!cust) return;
+
+  document.getElementById('adv-modal-title').innerText = `Advanced: ${cust.name}`;
+  document.getElementById('adv-telegram').value = cust.telegram || '';
+  document.getElementById('adv-chatid').value = cust.chatid || '';
+  document.getElementById('adv-webpass').value = cust.webpass || '12345678';
+  
+  const list = document.getElementById('anydesk-list');
+  list.innerHTML = '';
+  (cust.anydesks || []).forEach(val => window.addAnyDeskInput(val));
+  if (!(cust.anydesks || []).length) window.addAnyDeskInput('');
+
+  document.getElementById('advanced-form').dataset.editingId = id;
+  document.getElementById('advanced-modal-overlay').style.display = 'flex';
+};
+
+window.addAnyDeskInput = (value = '') => {
+  const container = document.getElementById('anydesk-list');
+  const div = document.createElement('div');
+  div.className = 'anydesk-input-row';
+  div.style.display = 'flex';
+  div.style.gap = '0.5rem';
+  div.style.marginBottom = '0.5rem';
+  div.innerHTML = `
+    <input type="text" class="adv-anydesk-val" value="${value}" placeholder="AnyDesk ID" style="flex: 1">
+    <button type="button" class="btn-primary" style="background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.2); width: 38px; height: 38px; padding: 0;" onclick="this.parentElement.remove()">
+      <i data-lucide="x" style="width: 14px"></i>
+    </button>
+  `;
+  container.appendChild(div);
+  lucide.createIcons();
+};
+
+document.getElementById('add-anydesk-btn').onclick = () => window.addAnyDeskInput();
+
+document.getElementById('advanced-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const id = e.target.dataset.editingId;
+  const cust = customers.find(c => String(c.id) === String(id));
+  if (!cust) return;
+
+  const anydesks = Array.from(document.querySelectorAll('.adv-anydesk-val')).map(i => i.value.trim()).filter(Boolean);
+  const payload = {
+    ...cust,
+    telegram: document.getElementById('adv-telegram').value,
+    chatid: document.getElementById('adv-chatid').value,
+    webpass: document.getElementById('adv-webpass').value,
+    anydesks
+  };
+
+  try {
+    const res = await fetch(`${API_URL}/customers/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      await fetchCustomers(true);
+      document.getElementById('advanced-modal-overlay').style.display = 'none';
+      switchView(currentView);
+    }
+  } catch (err) {
+    console.error("Advanced Error:", err);
+  }
+};
+
+document.getElementById('close-adv-modal').onclick = () => {
+  document.getElementById('advanced-modal-overlay').style.display = 'none';
 };
 
 // Set default user for auto-login
 currentUser = { username: 'andrew', full_name: 'Andrew Pos' };
 
-// Start App
-fetchData().then(() => {
-  switchView('dashboard');
-  lucide.createIcons();
-});
+// Start App: Start at dashboard, which will only fetch customers
+await loadQueries();
+switchView('dashboard');

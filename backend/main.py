@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Response
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Response, Request
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 from sqlalchemy import String, cast, inspect, text, or_
@@ -8,8 +8,18 @@ from backend.database import engine, get_db
 from fastapi.middleware.cors import CORSMiddleware
 import datetime
 
-# Create database tables
-models.Base.metadata.create_all(bind=engine)
+
+
+
+def init_db():
+    # Create database tables
+    models.Base.metadata.create_all(bind=engine)
+    
+    # Create default user if none exists
+    create_default_user()
+    
+    # Ensure schema is up to date
+    ensure_report_schema()
 
 # Create default user if none exists
 def create_default_user():
@@ -48,8 +58,6 @@ def ensure_report_schema():
         if "report_name" in existing_columns:
             connection.execute(text("ALTER TABLE reports MODIFY report_name VARCHAR(255) NULL"))
 
-create_default_user()
-ensure_report_schema()
 
 app = FastAPI(title="Hamster CRM API", version="1.0.0")
 
@@ -304,4 +312,7 @@ def delete_query(query_id: int, db: Session = Depends(get_db)):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    # Initialize database only once in the main process
+    init_db()
+    # Optimized for performance: 4 workers, keep-alive, and string-based app loading
+    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, workers=4, loop="auto", http="auto")
