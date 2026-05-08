@@ -196,6 +196,12 @@
               </a>
             </li>
             <li class="nav-item">
+              <a href="#" class="nav-link" data-view="queries">
+                <i data-lucide="database"></i>
+                <span>Queries</span>
+              </a>
+            </li>
+            <li class="nav-item">
               <a href="#" class="nav-link" data-view="settings">
                 <i data-lucide="settings"></i>
                 <span>Settings</span>
@@ -276,6 +282,36 @@
           <div style="display: flex; gap: 1rem; margin-top: 2rem">
             <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-report-modal">Cancel</button>
             <button type="submit" class="btn-primary" style="flex: 1">Save Report</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Query Modal -->
+    <div class="modal-overlay" id="query-modal-overlay">
+      <div class="modal query-modal">
+        <h2 id="query-modal-title">Add Query</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.9rem">Store a reusable SQL snippet for the Queries page.</p>
+
+        <form id="query-form">
+          <div class="form-group">
+            <label>Title</label>
+            <input type="text" id="query-title" placeholder="Reset stock" required>
+          </div>
+
+          <div class="form-group">
+            <label>Description</label>
+            <textarea id="query-description" class="text-area" placeholder="Short note for this query"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label>SQL</label>
+            <textarea id="query-sql" class="text-area query-sql-input" placeholder="SELECT * FROM products;" required></textarea>
+          </div>
+
+          <div style="display: flex; gap: 1rem; margin-top: 2rem">
+            <button type="button" class="btn-primary" style="background: transparent; border: 1px solid var(--glass-border); box-shadow: none;" id="close-query-modal">Cancel</button>
+            <button type="submit" class="btn-primary" style="flex: 1">Save Query</button>
           </div>
         </form>
       </div>

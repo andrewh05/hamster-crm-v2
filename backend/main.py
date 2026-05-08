@@ -265,6 +265,43 @@ def delete_report(report_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Report deleted"}
 
+# --- Query Snippet Endpoints ---
+
+@app.get("/queries/", response_model=List[schemas.QuerySnippet])
+def get_queries(db: Session = Depends(get_db)):
+    return db.query(models.QuerySnippet).order_by(models.QuerySnippet.id.asc()).all()
+
+@app.post("/queries/", response_model=schemas.QuerySnippet)
+def create_query(query: schemas.QuerySnippetCreate, db: Session = Depends(get_db)):
+    db_query = models.QuerySnippet(**query.dict())
+    db.add(db_query)
+    db.commit()
+    db.refresh(db_query)
+    return db_query
+
+@app.put("/queries/{query_id}", response_model=schemas.QuerySnippet)
+def update_query(query_id: int, query: schemas.QuerySnippetCreate, db: Session = Depends(get_db)):
+    db_query = db.query(models.QuerySnippet).filter(models.QuerySnippet.id == query_id).first()
+    if not db_query:
+        raise HTTPException(status_code=404, detail="Query not found")
+
+    for key, value in query.dict().items():
+        setattr(db_query, key, value)
+
+    db.commit()
+    db.refresh(db_query)
+    return db_query
+
+@app.delete("/queries/{query_id}")
+def delete_query(query_id: int, db: Session = Depends(get_db)):
+    db_query = db.query(models.QuerySnippet).filter(models.QuerySnippet.id == query_id).first()
+    if not db_query:
+        raise HTTPException(status_code=404, detail="Query not found")
+
+    db.delete(db_query)
+    db.commit()
+    return {"message": "Query deleted"}
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

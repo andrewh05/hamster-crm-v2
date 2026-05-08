@@ -1,4 +1,5 @@
 import './style.css'
+import { DEFAULT_QUERY_SNIPPETS } from './querySnippets.js';
 
 // API Configuration
 const API_URL = 'https://api.learncodinglb.com';
@@ -7,8 +8,10 @@ const API_URL = 'https://api.learncodinglb.com';
 let customers = [];
 let bugs = [];
 let reports = [];
+let querySnippets = [];
 let currentUser = null;
 let reportCustomerSearchTimer;
+let queriesApiAvailable = true;
 
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;',
@@ -17,6 +20,79 @@ const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => 
   '"': '&quot;',
   "'": '&#039;',
 }[char]));
+
+const QUERY_STORAGE_KEY = 'hamster-crm-query-snippets';
+
+const normalizeQuerySnippet = (query) => ({
+  id: query.id ?? `local-${globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Date.now()}`,
+  title: query.title || 'Untitled Query',
+  description: query.description || '',
+  sql: query.sql || '',
+});
+
+const getDefaultQuerySnippets = () => DEFAULT_QUERY_SNIPPETS.map(normalizeQuerySnippet);
+
+const loadLocalQueries = () => {
+  try {
+    const stored = JSON.parse(localStorage.getItem(QUERY_STORAGE_KEY) || '[]');
+    return Array.isArray(stored) && stored.length
+      ? stored.map(normalizeQuerySnippet)
+      : getDefaultQuerySnippets();
+  } catch (err) {
+    return getDefaultQuerySnippets();
+  }
+};
+
+const saveLocalQueries = (queries) => {
+  localStorage.setItem(QUERY_STORAGE_KEY, JSON.stringify(queries.map(normalizeQuerySnippet)));
+};
+
+const queryPayload = (query) => ({
+  title: String(query.title || '').trim(),
+  description: String(query.description || '').trim(),
+  sql: String(query.sql || '').trim(),
+});
+
+const seedDefaultQueries = async () => {
+  const createdQueries = [];
+
+  for (const query of DEFAULT_QUERY_SNIPPETS) {
+    const response = await fetch(`${API_URL}/queries/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(queryPayload(query)),
+    });
+
+    if (!response.ok) {
+      throw new Error('Query seed failed');
+    }
+
+    createdQueries.push(await response.json());
+  }
+
+  return createdQueries;
+};
+
+const loadQueries = async () => {
+  try {
+    const queryRes = await fetch(`${API_URL}/queries/`);
+    if (!queryRes.ok) throw new Error('Queries endpoint unavailable');
+
+    let loadedQueries = await queryRes.json();
+    if (!loadedQueries.length) {
+      loadedQueries = await seedDefaultQueries();
+    }
+
+    querySnippets = loadedQueries.map(normalizeQuerySnippet);
+    saveLocalQueries(querySnippets);
+    queriesApiAvailable = true;
+  } catch (err) {
+    queriesApiAvailable = false;
+    querySnippets = loadLocalQueries();
+    saveLocalQueries(querySnippets);
+    console.warn('Queries API unavailable, using local query snippets:', err);
+  }
+};
 
 const customerMatchesQuery = (customer, query) => {
   const normalizedQuery = query.trim().toLowerCase();
@@ -91,12 +167,41 @@ const fetchData = async () => {
   } catch (err) {
     console.error("API Error:", err);
   }
+
+  await loadQueries();
 }
 
 // DOM Elements
 const viewContainer = document.getElementById('view-container');
 const modal = document.getElementById('customer-modal');
 const customerForm = document.getElementById('customer-form');
+
+const renderQueryCard = (query) => {
+  const id = escapeHTML(String(query.id));
+  const sql = query.sql || '';
+  const lineCount = sql.split('\n').length;
+
+  return `
+    <article class="query-card">
+      <div class="query-card-top">
+        <div>
+          <h2>${escapeHTML(query.title)}</h2>
+          <p>${escapeHTML(query.description || 'No description')}</p>
+        </div>
+        <span class="query-lines">${lineCount} line${lineCount === 1 ? '' : 's'}</span>
+      </div>
+      <pre class="query-code"><code>${escapeHTML(sql)}</code></pre>
+      <div class="query-actions">
+        <button class="query-icon-btn" title="Copy" onclick="window.copyQuerySnippet('${id}', this)">
+          <i data-lucide="copy"></i>
+        </button>
+        <button class="query-icon-btn" title="Edit" onclick="window.openQueryModal('${id}')">
+          <i data-lucide="edit-3"></i>
+        </button>
+      </div>
+    </article>
+  `;
+};
 
 // Views
 const views = {
@@ -487,6 +592,47 @@ const views = {
     </div>
     `;
   },
+  queries: () => {
+    const query = window.querySearchQuery || '';
+    const normalizedQuery = query.trim().toLowerCase();
+    const filtered = querySnippets.filter((snippet) => {
+      if (!normalizedQuery) return true;
+      return [snippet.title, snippet.description, snippet.sql]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(normalizedQuery);
+    });
+
+    return `
+    <div class="animate-fade-in">
+      <div class="queries-hero">
+        <div>
+          <h1>Queries</h1>
+          <p>${querySnippets.length} saved SQL snippet${querySnippets.length === 1 ? '' : 's'}${queriesApiAvailable ? '' : ' - local fallback active'}</p>
+        </div>
+        <div class="queries-toolbar">
+          <div class="query-search">
+            <i data-lucide="search"></i>
+            <input type="text" id="query-search" placeholder="Search queries..." value="${escapeHTML(query)}">
+          </div>
+          <button class="btn-primary" onclick="window.openQueryModal()">
+            <i data-lucide="plus"></i> Add Query
+          </button>
+        </div>
+      </div>
+
+      <div class="query-grid">
+        ${filtered.length === 0 ? `
+          <div class="query-empty">
+            <i data-lucide="database"></i>
+            <span>No queries found.</span>
+          </div>
+        ` : filtered.map(renderQueryCard).join('')}
+      </div>
+    </div>
+    `;
+  },
   settings: () => `<div class="animate-fade-in"><h1>Settings</h1><p style="color: var(--text-muted)">Platform configuration coming soon...</p></div>`,
 };
 
@@ -521,6 +667,16 @@ const switchView = (viewName) => {
       switchView('reports');
       document.getElementById('report-search').focus();
       document.getElementById('report-search').setSelectionRange(e.target.value.length, e.target.value.length);
+    };
+  }
+
+  const querySearchInput = document.getElementById('query-search');
+  if (querySearchInput) {
+    querySearchInput.oninput = (e) => {
+      window.querySearchQuery = e.target.value;
+      switchView('queries');
+      document.getElementById('query-search').focus();
+      document.getElementById('query-search').setSelectionRange(e.target.value.length, e.target.value.length);
     };
   }
 };
@@ -588,6 +744,7 @@ window.deleteCustomer = async (id) => {
 document.getElementById('close-modal').onclick = () => modal.style.display = 'none';
 document.getElementById('close-bug-modal').onclick = () => document.getElementById('bug-modal-overlay').style.display = 'none';
 document.getElementById('close-report-modal').onclick = () => document.getElementById('report-modal-overlay').style.display = 'none';
+document.getElementById('close-query-modal').onclick = () => document.getElementById('query-modal-overlay').style.display = 'none';
 
 const resetReportForm = () => {
   const form = document.getElementById('report-form');
@@ -724,6 +881,68 @@ window.deleteReport = async (id) => {
   }
 };
 
+window.copyQuerySnippet = (id, element) => {
+  const snippet = querySnippets.find(query => String(query.id) === String(id));
+  if (!snippet) return;
+  window.copyToClipboard(snippet.sql, element);
+};
+
+window.openQueryModal = (id = '') => {
+  const queryModal = document.getElementById('query-modal-overlay');
+  const form = document.getElementById('query-form');
+  const snippet = querySnippets.find(query => String(query.id) === String(id));
+
+  form.reset();
+  form.dataset.queryId = snippet ? String(snippet.id) : '';
+  document.getElementById('query-modal-title').innerText = snippet ? 'Edit Query' : 'Add Query';
+  document.getElementById('query-title').value = snippet?.title || '';
+  document.getElementById('query-description').value = snippet?.description || '';
+  document.getElementById('query-sql').value = snippet?.sql || '';
+
+  queryModal.style.display = 'flex';
+  lucide.createIcons();
+  document.getElementById('query-title').focus();
+};
+
+const saveQuerySnippet = async (payload, id = '') => {
+  if (queriesApiAvailable) {
+    const hasRemoteId = id && /^\d+$/.test(String(id));
+    const response = await fetch(`${API_URL}/queries/${hasRemoteId ? `${id}` : ''}`, {
+      method: hasRemoteId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+
+    const savedQuery = normalizeQuerySnippet(await response.json());
+    if (hasRemoteId) {
+      querySnippets = querySnippets.map(query => String(query.id) === String(id) ? savedQuery : query);
+    } else {
+      querySnippets = [...querySnippets, savedQuery];
+    }
+    saveLocalQueries(querySnippets);
+    return;
+  }
+
+  if (id) {
+    querySnippets = querySnippets.map(query => (
+      String(query.id) === String(id) ? normalizeQuerySnippet({ ...query, ...payload }) : query
+    ));
+  } else {
+    querySnippets = [
+      ...querySnippets,
+      normalizeQuerySnippet({
+        id: `local-${Date.now()}`,
+        ...payload,
+      }),
+    ];
+  }
+  saveLocalQueries(querySnippets);
+};
+
 document.getElementById('report-customer-search').oninput = window.handleReportCustomerSearch;
 document.getElementById('report-images').onchange = window.previewReportImages;
 
@@ -761,6 +980,33 @@ document.getElementById('report-form').onsubmit = async (e) => {
   } finally {
     submitButton.disabled = false;
     submitButton.innerText = 'Save Report';
+  }
+};
+
+document.getElementById('query-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const submitButton = form.querySelector('button[type="submit"]');
+  const payload = queryPayload({
+    title: document.getElementById('query-title').value,
+    description: document.getElementById('query-description').value,
+    sql: document.getElementById('query-sql').value,
+  });
+
+  if (!payload.title || !payload.sql) return;
+
+  try {
+    submitButton.disabled = true;
+    submitButton.innerText = 'Saving...';
+    await saveQuerySnippet(payload, form.dataset.queryId);
+    document.getElementById('query-modal-overlay').style.display = 'none';
+    switchView('queries');
+  } catch (err) {
+    console.error('Save Query Error:', err);
+    alert('Could not save the query. Check the backend route and try again.');
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerText = 'Save Query';
   }
 };
 

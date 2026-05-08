@@ -62,3 +62,19 @@ class Report(ReportBase):
 
     class Config:
         from_attributes = True
+
+class QuerySnippetBase(BaseModel):
+    title: str
+    description: Optional[str] = None
+    sql: str
+
+class QuerySnippetCreate(QuerySnippetBase):
+    pass
+
+class QuerySnippet(QuerySnippetBase):
+    id: int
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
