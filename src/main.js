@@ -50,7 +50,7 @@ let lastFetch = {
   instructions: 0,
   resourceCodes: 0
 };
-const CACHE_TTL = 30000; // 30 seconds
+const CACHE_TTL = 60000; // 60 seconds
 
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;',
@@ -426,6 +426,249 @@ const getFilteredBugs = () => {
 
     return matchesQuery && matchesStatus && matchesSeverity;
   });
+};
+const updateDashboardStats = () => {
+  const statsGrid = document.querySelector('.stats-grid');
+  const recentTable = document.querySelector('.section-card table tbody');
+  if (!statsGrid || currentView !== 'dashboard') return;
+
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const thisMonth = today.substring(0, 7);
+  const todayAdded = customers.filter(c => c.date === today).length;
+  const monthAdded = customers.filter(c => c.date && c.date.startsWith(thisMonth)).length;
+
+  statsGrid.innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">Total Customers</div>
+      <div class="stat-value">${customers.length}</div>
+      <div class="stat-trend trend-up"><i data-lucide="users"></i> Lifetime growth</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Added Today</div>
+      <div class="stat-value">${todayAdded}</div>
+      <div class="stat-trend ${todayAdded > 0 ? 'trend-up' : ''}"><i data-lucide="calendar"></i> Since midnight</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Added This Month</div>
+      <div class="stat-value">${monthAdded}</div>
+      <div class="stat-trend trend-up"><i data-lucide="trending-up"></i> ${thisMonth}</div>
+    </div>
+  `;
+
+  if (recentTable) {
+    recentTable.innerHTML = customers.slice(0, 10).map(cust => `
+      <tr>
+        <td>
+          <div class="customer-info">
+            <div class="customer-avatar">${cust.name ? cust.name[0] : '?'}</div>
+            <div style="font-weight: 600">${cust.name}</div>
+          </div>
+        </td>
+        <td>
+          <div style="display: flex; align-items: center; gap: 0.5rem">
+            <div style="font-size: 0.85rem">${cust.email}</div>
+            <button class="copy-btn" onclick="window.copyToClipboard('${cust.email}', this)"><i data-lucide="copy" style="width: 14px"></i></button>
+          </div>
+        </td>
+        <td><div style="font-weight: 500">${cust.company || '-'}</div></td>
+        <td><div style="font-size: 0.9rem; color: var(--text-muted)">${cust.location || '-'}</div></td>
+        <td>
+          <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.4rem 0.8rem; font-size: 0.75rem" onclick="window.switchView('customers')">Manage</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+  lucide.createIcons();
+};
+
+const updateResourceCodeGrid = () => {
+  const grid = document.querySelector('.rc-grid');
+  if (!grid || currentView !== 'resource-codes') return;
+
+  const query = (window.resourceCodeSearchQuery || '').toLowerCase();
+  const tab = window.resourceCodeTab || 'Default';
+  const filtered = resourceCodes.filter(rc => {
+    const matchesTab = rc.tab_category === tab;
+    const matchesSearch = !query ||
+      rc.title.toLowerCase().includes(query) ||
+      (rc.description || '').toLowerCase().includes(query) ||
+      rc.code_content.toLowerCase().includes(query);
+    return matchesTab && matchesSearch;
+  });
+
+  grid.innerHTML = filtered.length === 0 ? `
+    <div style="grid-column: 1 / -1; text-align: center; padding: 5rem; background: var(--card-bg); border-radius: 24px; border: 1px dashed var(--glass-border);">
+      <i data-lucide="code" style="width: 48px; height: 48px; color: var(--text-muted); margin-bottom: 1rem"></i>
+      <p style="color: var(--text-muted)">No codes found in this tab. Add one!</p>
+    </div>
+  ` : filtered.map(rc => `
+    <div class="rc-card" style="background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column;">
+      <div style="padding: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: flex-start;">
+        <div>
+          <h3 style="font-size: 1.1rem; font-weight: 600; color: #fff; margin-bottom: 0.25rem;">${escapeHTML(rc.title)}</h3>
+          ${rc.description ? `<p style="color: var(--text-muted); font-size: 0.85rem;">${escapeHTML(rc.description)}</p>` : ''}
+        </div>
+        <div style="display: flex; gap: 0.25rem; align-items: center">
+          <button class="query-icon-btn" title="Edit" onclick="window.openResourceCodeModal(${rc.id})"><i data-lucide="edit-3" style="width:16px;"></i></button>
+          <button class="query-icon-btn danger" title="Delete" onclick="window.deleteResourceCode(${rc.id})"><i data-lucide="trash-2" style="width:16px;"></i></button>
+        </div>
+      </div>
+      <div style="background: rgba(0,0,0,0.3); padding: 1.25rem; flex: 1; position: relative;">
+        <pre style="font-family: monospace; font-size: 0.8rem; color: #a5b4fc; white-space: pre-wrap; overflow-wrap: break-word; max-height: 200px; overflow-y: auto;">${escapeHTML(rc.code_content)}</pre>
+        <button class="btn-primary" style="position: absolute; top: 0.75rem; right: 0.75rem; padding: 0.4rem 0.75rem; font-size: 0.75rem; background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.3); box-shadow: none;" onclick="window.copyResourceCode(${rc.id}, this)">
+          <i data-lucide="copy" style="width:14px;"></i> Copy
+        </button>
+      </div>
+      <div style="padding: 0.75rem 1.25rem; border-top: 1px solid rgba(255,255,255,0.05); font-size: 0.75rem; color: var(--text-muted); display: flex; justify-content: space-between;">
+        <span>${formatDateTime(rc.created_at)}</span>
+        <span style="color: #818cf8;">${rc.tab_category}</span>
+      </div>
+    </div>
+  `).join('');
+  lucide.createIcons();
+};
+
+const updateInstructionList = () => {
+  const list = document.getElementById('instruction-list');
+  if (!list || currentView !== 'instructions') return;
+
+  const query = (window.instructionSearchQuery || '').toLowerCase();
+  const categoryFilter = window.instructionCategoryFilter || 'All';
+  const filtered = instructions.filter(inst => {
+    const matchesCategory = categoryFilter === 'All' || inst.category === categoryFilter;
+    const matchesSearch = !query || inst.title.toLowerCase().includes(query) || inst.content.toLowerCase().includes(query);
+    return matchesCategory && matchesSearch;
+  });
+
+  list.innerHTML = filtered.length === 0 ? `
+    <div style="text-align: center; padding: 5rem; background: var(--card-bg); border-radius: 24px; border: 1px dashed var(--glass-border);">
+      <i data-lucide="book-open" style="width: 48px; height: 48px; color: var(--text-muted); margin-bottom: 1rem"></i>
+      <p style="color: var(--text-muted)">No instructions found.</p>
+    </div>
+  ` : filtered.map(inst => `
+    <details class="instruction-card" id="inst-${inst.id}">
+      <summary class="instruction-summary">
+        <div class="instruction-summary-left">
+          <div class="instruction-icon"><i data-lucide="file-text"></i></div>
+          <div>
+            <h3>${escapeHTML(inst.title)}</h3>
+            <div class="instruction-meta">
+              ${inst.category ? `<span class="instruction-category">${escapeHTML(inst.category)}</span>` : ''}
+              <span>${formatDateTime(inst.created_at)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="instruction-summary-actions">
+          <button class="query-icon-btn" onclick="event.stopPropagation(); window.openInstructionModal(${inst.id})"><i data-lucide="edit-3"></i></button>
+          <button class="query-icon-btn danger" onclick="event.stopPropagation(); window.deleteInstruction(${inst.id})"><i data-lucide="trash-2"></i></button>
+          <i data-lucide="chevron-down" class="instruction-chevron"></i>
+        </div>
+      </summary>
+      <div class="instruction-content">
+        <pre class="instruction-body">${escapeHTML(inst.content)}</pre>
+        <button class="btn-primary" onclick="window.copyInstructionContent(${inst.id}, this)">Copy</button>
+      </div>
+    </details>
+  `).join('');
+  lucide.createIcons();
+};
+
+const updateDataEntryGrid = () => {
+  const stats = document.getElementById('de-stats-grid');
+  const list = document.getElementById('de-list-container');
+  if (!stats || !list || currentView !== 'data-entry') return;
+
+  // Update Stats
+  stats.innerHTML = `
+    <div class="de-stat-card">
+      <div class="de-stat-icon" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6"><i data-lucide="layers"></i></div>
+      <div><div class="de-stat-label">Total Tasks</div><div class="de-stat-value">${dataEntries.length}</div></div>
+    </div>
+    <div class="de-stat-card">
+      <div class="de-stat-icon" style="background: rgba(16, 185, 129, 0.1); color: #10b981"><i data-lucide="check-circle-2"></i></div>
+      <div><div class="de-stat-label">Completed</div><div class="de-stat-value">${dataEntries.filter(de => de.status === 'Finished').length}</div></div>
+    </div>
+    <div class="de-stat-card">
+      <div class="de-stat-icon" style="background: rgba(6, 182, 212, 0.1); color: var(--secondary)"><i data-lucide="clock-3"></i></div>
+      <div><div class="de-stat-label">Pending</div><div class="de-stat-value">${dataEntries.filter(de => de.status === 'Pending').length}</div></div>
+    </div>
+    <div class="de-stat-card">
+      <div class="de-stat-icon" style="background: rgba(239, 68, 68, 0.1); color: #ef4444"><i data-lucide="alert-circle"></i></div>
+      <div><div class="de-stat-label">Overdue</div><div class="de-stat-value">${dataEntries.filter(de => de.status !== 'Finished' && new Date(de.due_date) < new Date()).length}</div></div>
+    </div>
+  `;
+
+  // Update List
+  const query = (window.dataEntrySearchQuery || '').toLowerCase();
+  const filtered = dataEntries.filter(de => {
+    const matchesSearch = de.customer_name.toLowerCase().includes(query);
+    const isOverdue = de.status !== 'Finished' && new Date(de.due_date) < new Date();
+    if (window.dataEntryFilter === 'returned') return matchesSearch && de.status === 'Returned';
+    if (window.dataEntryFilter === 'overdue') return matchesSearch && isOverdue;
+    if (window.dataEntryFilter === 'finished') return matchesSearch && de.status === 'Finished';
+    return matchesSearch;
+  }).sort((a, b) => {
+    const getPriority = (de) => {
+      if (de.status === 'Returned') return 0;
+      if (de.status !== 'Finished' && new Date(de.due_date) < new Date()) return 1;
+      if (de.status === 'Pending') return 2;
+      return 3;
+    };
+    return getPriority(a) - getPriority(b);
+  });
+
+  if (filtered.length === 0) {
+    list.innerHTML = `
+      <div style="text-align: center; padding: 5rem; background: var(--card-bg); border-radius: 30px; border: 1px dashed var(--glass-border)">
+        <i data-lucide="search" style="width: 50px; height: 50px; color: var(--text-muted); margin-bottom: 1.5rem"></i>
+        <p style="color: var(--text-muted); font-size: 1.1rem">No tasks found matching your criteria.</p>
+      </div>
+    `;
+  } else {
+    list.innerHTML = filtered.map(de => {
+      const isOverdue = de.status !== 'Finished' && new Date(de.due_date) < new Date();
+      const statusColor = de.status === 'Finished' ? '#10b981' : de.status === 'Returned' ? '#ef4444' : '#3b82f6';
+      const cust = customers.find(c => c.name === de.customer_name);
+      
+      return `
+        <article class="section-card" onclick="window.openDataEntryDetailsModal(${de.id})" style="padding: 1.25rem 1.75rem; display: grid; grid-template-columns: 2fr 1.5fr 1fr 1fr auto; align-items: center; gap: 2rem; position: relative; cursor: pointer; transition: all 0.2s ease">
+          <div style="display: flex; align-items: center; gap: 1.25rem; min-width: 0">
+            <div style="width: 48px; height: 48px; background: ${statusColor}15; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; position: relative">
+              <i data-lucide="user" style="width: 24px; color: ${statusColor}"></i>
+              <span style="position: absolute; bottom: -2px; right: -2px; width: 12px; height: 12px; border-radius: 50%; background: ${statusColor}; border: 3px solid #0d1424;"></span>
+            </div>
+            <div style="min-width: 0">
+              <div style="font-weight: 700; color: #fff; font-size: 1.1rem; margin-bottom: 0.15rem">${escapeHTML(de.customer_name)}</div>
+              <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem">
+                <span style="color: var(--secondary); font-weight: 600">${escapeHTML(cust?.company || 'No Company')}</span>
+                ${de.contact_number ? `<span style="color: var(--text-muted); opacity: 0.5">|</span> <span style="color: var(--text-main)">${escapeHTML(de.contact_number)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.2rem">
+            <div style="display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><i data-lucide="mail" style="width: 12px"></i> ${escapeHTML(cust?.email || '-')}</div>
+            <div style="display: flex; align-items: center; gap: 0.4rem"><i data-lucide="phone" style="width: 12px"></i> ${escapeHTML(cust?.phone || '-')}</div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.75rem">
+            <div style="display: flex">
+              <div title="Assigned: ${de.agent_assigned}" style="width: 28px; height: 28px; background: var(--secondary); border-radius: 7px; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; color: white; border: 2px solid #0d1424">${de.agent_assigned ? de.agent_assigned[0] : '?'}</div>
+              ${de.agent_finished ? `<div title="Finished: ${de.agent_finished}" style="width: 28px; height: 28px; background: #10b981; border-radius: 7px; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; color: white; border: 2px solid #0d1424; margin-left: -10px">${de.agent_finished[0]}</div>` : ''}
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.2rem; font-weight: 700">Deadline</div>
+            <div style="font-size: 0.9rem; font-weight: 700; color: ${isOverdue ? '#ef4444' : '#fff'}">${formatDateTime(de.due_date).split(',')[0]}</div>
+          </div>
+          <div style="display: flex; gap: 0.6rem; justify-content: flex-end" onclick="event.stopPropagation()">
+            ${de.status !== 'Finished' ? `<button class="btn-primary" style="padding: 0 1.25rem; height: 42px; font-size: 0.85rem; font-weight: 700" onclick="window.openDataEntryFinishModal(${de.id})">Finish</button>` : ''}
+            <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.03); color: var(--text-muted); border: 1px solid var(--glass-border); width: 42px; height: 42px; border-radius: 12px" onclick="window.deleteDataEntry(${de.id})"><i data-lucide="trash-2" style="width: 18px"></i></button>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+  lucide.createIcons();
 };
 
 const renderBugRows = () => {
@@ -929,7 +1172,8 @@ const updateTutorialGrid = () => {
 // Views
 const views = {
   dashboard: () => {
-    const today = new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const thisMonth = today.substring(0, 7);
 
     const todayAdded = customers.filter(c => c.date === today).length;
@@ -1303,7 +1547,7 @@ const views = {
         <button class="de-category-btn ${window.dataEntryFilter === 'finished' ? 'active' : ''}" data-category="finished" onclick="window.setDataEntryFilter('finished')">Finished</button>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; margin-bottom: 2.5rem">
+      <div id="de-stats-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; margin-bottom: 2.5rem">
         <div class="de-stat-card">
           <div class="de-stat-icon" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6">
             <i data-lucide="layers"></i>
@@ -1328,7 +1572,7 @@ const views = {
           </div>
           <div>
             <div class="de-stat-label">Pending</div>
-            <div class="de-stat-value">${dataEntries.filter(de => de.status === 'Pending' || de.status === 'Returned').length}</div>
+            <div class="de-stat-value">${dataEntries.filter(de => de.status === 'Pending').length}</div>
           </div>
         </div>
         <div class="de-stat-card">
@@ -1342,7 +1586,7 @@ const views = {
         </div>
       </div>
 
-      <div style="display: flex; flex-direction: column; gap: 0.75rem">
+      <div id="de-list-container" style="display: flex; flex-direction: column; gap: 0.75rem">
         ${(() => {
           const filtered = dataEntries.filter(de => {
             const matchesSearch = de.customer_name.toLowerCase().includes(window.dataEntrySearchQuery.toLowerCase());
@@ -1673,147 +1917,126 @@ let currentView = 'dashboard';
 const switchView = async (viewName) => {
   currentView = viewName;
   
-  // Strict On-Demand Loading: ONLY fetch what is visible
-  if (viewName === 'dashboard') {
-    await fetchCustomers(); // Dashboard only strictly needs customers for the "Recent" list
-  } else if (viewName === 'customers') {
-    await fetchCustomers();
-  } else if (viewName === 'bugs') {
-    await fetchBugs();
-  } else if (viewName === 'reports') {
-    // Reports need customers to show names correctly
-    await Promise.all([fetchReports(), fetchCustomers()]);
-  } else if (viewName === 'links-accounts') {
-    await fetchLinksAccounts();
-  } else if (viewName === 'tutorials') {
-    await fetchTutorials();
-  } else if (viewName === 'data-entry') {
-    await fetchDataEntries();
-  } else if (viewName === 'resource-codes') {
-    await fetchResourceCodes();
-  } else if (viewName === 'instructions') {
-    await fetchInstructions();
-  }
-
-  viewContainer.innerHTML = views[viewName]();
-  lucide.createIcons();
-
+  // Update Nav active state
   document.querySelectorAll('.nav-link').forEach(link => {
     link.classList.toggle('active', link.dataset.view === viewName);
   });
+  
+  // Background Refresh: Trigger fetches without blocking the UI transition
+  const triggerBackgroundFetch = async () => {
+    try {
+      if (viewName === 'dashboard' || viewName === 'customers' || viewName === 'reports') await fetchCustomers();
+      if (viewName === 'bugs') await fetchBugs();
+      if (viewName === 'reports') await fetchReports();
+      if (viewName === 'links-accounts') await fetchLinksAccounts();
+      if (viewName === 'tutorials') await fetchTutorials();
+      if (viewName === 'data-entry') await fetchDataEntries();
+      if (viewName === 'resource-codes') await fetchResourceCodes();
+      if (viewName === 'instructions') await fetchInstructions();
+      if (viewName === 'queries') await loadQueries();
 
+      // Partial Update: Only refresh the dynamic parts to avoid resetting scroll/focus
+      if (currentView === viewName) {
+        const partialUpdates = {
+          'dashboard': updateDashboardStats,
+          'customers': updateCustomerTable,
+          'bugs': updateBugTable,
+          'reports': updateReportTable,
+          'queries': updateQueryGrid,
+          'links-accounts': updateLinksAccountGrid,
+          'tutorials': updateTutorialGrid,
+          'resource-codes': updateResourceCodeGrid,
+          'instructions': updateInstructionList,
+          'data-entry': updateDataEntryGrid
+        };
+
+        if (partialUpdates[viewName]) {
+          partialUpdates[viewName]();
+        } else {
+          // Fallback for views without specific update helpers
+          viewContainer.innerHTML = views[viewName]();
+          lucide.createIcons();
+          attachViewEventListeners(viewName);
+        }
+      }
+    } catch (err) {
+      console.error("Background fetch error:", err);
+    }
+  };
+
+  // Render immediately with cached/placeholder data
+  try {
+    const content = views[viewName]();
+    if (typeof content !== 'string') throw new Error(`View "${viewName}" did not return a string`);
+    viewContainer.innerHTML = content;
+    lucide.createIcons();
+    attachViewEventListeners(viewName);
+  } catch (err) {
+    console.error(`Render error in view "${viewName}":`, err);
+    viewContainer.innerHTML = `
+      <div style="padding: 3rem; text-align: center; background: rgba(239, 68, 68, 0.05); border-radius: 20px; border: 1px solid rgba(239, 68, 68, 0.2)">
+        <i data-lucide="alert-triangle" style="width: 48px; height: 48px; color: #ef4444; margin-bottom: 1rem"></i>
+        <h2 style="color: #fff; margin-bottom: 0.5rem">Unable to load view</h2>
+        <p style="color: var(--text-muted)">An error occurred while rendering the ${viewName} view.</p>
+        <button class="btn-primary" onclick="window.location.reload()" style="margin-top: 1.5rem">Reload Application</button>
+      </div>
+    `;
+    lucide.createIcons();
+  }
+
+  // Execute background refresh
+  triggerBackgroundFetch();
+};
+
+// Helper to re-attach listeners that might be lost during re-render
+const attachViewEventListeners = (viewName) => {
   const addBtn = document.getElementById('add-customer-btn');
   if (addBtn) addBtn.onclick = () => modal.style.display = 'flex';
 
-  const searchInput = document.getElementById('customer-search');
-  if (searchInput) {
-    searchInput.oninput = (e) => {
-      window.customerSearchQuery = e.target.value;
-      window.customerPage = 1; // Reset to first page on search
-      updateCustomerTable();
-    };
-  }
+  const searchInputs = {
+    'customer-search': (e) => { window.customerSearchQuery = e.target.value; window.customerPage = 1; updateCustomerTable(); },
+    'bug-search': (e) => { window.bugSearchQuery = e.target.value; updateBugTable(); },
+    'report-search': (e) => { window.reportSearchQuery = e.target.value; updateReportTable(); },
+    'query-search': (e) => { window.querySearchQuery = e.target.value; updateQueryGrid(); },
+    'links-account-search': (e) => { window.linksAccountSearchQuery = e.target.value; updateLinksAccountGrid(); },
+    'tutorial-search': (e) => { window.tutorialSearchQuery = e.target.value; updateTutorialGrid(); },
+    'instruction-search': (e) => { window.instructionSearchQuery = e.target.value; viewContainer.innerHTML = views.instructions(); lucide.createIcons(); document.getElementById('instruction-search').focus(); },
+    'rc-search': (e) => { window.resourceCodeSearchQuery = e.target.value; switchView('resource-codes'); const el = document.getElementById('rc-search'); if (el) { el.focus(); el.setSelectionRange(e.target.value.length, e.target.value.length); } }
+  };
 
-  const rcSearchInput = document.getElementById('rc-search');
-  if (rcSearchInput) {
-    rcSearchInput.oninput = (e) => {
-      window.resourceCodeSearchQuery = e.target.value;
-      switchView('resource-codes');
-      const el = document.getElementById('rc-search');
-      if (el) { el.focus(); el.setSelectionRange(e.target.value.length, e.target.value.length); }
-    };
-  }
-
-  const instructionSearchInput = document.getElementById('instruction-search');
-  if (instructionSearchInput) {
-    instructionSearchInput.oninput = (e) => {
-      window.instructionSearchQuery = e.target.value;
-      viewContainer.innerHTML = views.instructions();
-      lucide.createIcons();
-      document.getElementById('instruction-search').focus();
-    };
-  }
-
-  const reportSearchInput = document.getElementById('report-search');
-  if (reportSearchInput) {
-    reportSearchInput.oninput = (e) => {
-      window.reportSearchQuery = e.target.value;
-      updateReportTable();
-    };
-  }
-
-  const reportStatusFilter = document.getElementById('report-status-filter');
-  if (reportStatusFilter) {
-    reportStatusFilter.onchange = (e) => {
-      window.reportStatusFilter = e.target.value;
-      updateReportTable();
-    };
-  }
-
-  const querySearchInput = document.getElementById('query-search');
-  if (querySearchInput) {
-    querySearchInput.oninput = (e) => {
-      window.querySearchQuery = e.target.value;
-      updateQueryGrid();
-    };
-  }
-
-  const linksAccountSearchInput = document.getElementById('links-account-search');
-  if (linksAccountSearchInput) {
-    linksAccountSearchInput.oninput = (e) => {
-      window.linksAccountSearchQuery = e.target.value;
-      updateLinksAccountGrid();
-    };
-  }
-
-  const bugSearchInput = document.getElementById('bug-search');
-  if (bugSearchInput) {
-    bugSearchInput.oninput = (e) => {
-      window.bugSearchQuery = e.target.value;
-      updateBugTable();
-    };
-  }
-
-  const bugStatusFilter = document.getElementById('bug-status-filter');
-  if (bugStatusFilter) {
-    bugStatusFilter.onchange = (e) => {
-      window.bugStatusFilter = e.target.value;
-      updateBugTable();
-    };
-  }
-
-  const bugSeverityFilter = document.getElementById('bug-severity-filter');
-  if (bugSeverityFilter) {
-    bugSeverityFilter.onchange = (e) => {
-      window.bugSeverityFilter = e.target.value;
-      updateBugTable();
-    };
-  }
-
-  const tutorialSearchInput = document.getElementById('tutorial-search');
-  if (tutorialSearchInput) {
-    tutorialSearchInput.oninput = (e) => {
-      window.tutorialSearchQuery = e.target.value;
-      updateTutorialGrid();
-    };
-  }
-
-  const tutorialTypeFilter = document.getElementById('tutorial-type-filter');
-  if (tutorialTypeFilter) {
-    tutorialTypeFilter.onchange = (e) => {
-      window.tutorialTypeFilter = e.target.value;
-      updateTutorialGrid();
-    };
-  }
+  Object.entries(searchInputs).forEach(([id, handler]) => {
+    const el = document.getElementById(id);
+    if (el) el.oninput = handler;
+  });
 };
 
-// Initialization
+const prefetchAll = () => {
+  return Promise.allSettled([
+    fetchCustomers(),
+    fetchBugs(),
+    fetchReports(),
+    fetchLinksAccounts(),
+    fetchTutorials(),
+    fetchDataEntries(),
+    fetchResourceCodes(),
+    fetchInstructions(),
+    loadQueries()
+  ]);
+};
+
+// Global Listeners for Navigation
 document.querySelectorAll('.nav-link').forEach(link => {
   link.onclick = (e) => {
     e.preventDefault();
     switchView(link.dataset.view);
   };
 });
+
+// Initialization
+const initApp = () => {
+  // Any global setup
+};
+initApp();
 
 const closeCustomSelects = (exceptId = '') => {
   document.querySelectorAll('.custom-select.open').forEach((select) => {
@@ -1851,6 +2074,34 @@ window.setCustomSelectValue = (id, value, label = value) => {
 
 document.addEventListener('click', () => closeCustomSelects());
 
+const showNotification = (message, type = 'info') => {
+  const container = document.getElementById('notification-container') || createNotificationContainer();
+  const notif = document.createElement('div');
+  notif.className = `notification ${type}`;
+  notif.innerHTML = `
+    <i data-lucide="${type === 'success' ? 'check-circle' : type === 'error' ? 'alert-circle' : 'info'}"></i>
+    <span>${message}</span>
+  `;
+  container.appendChild(notif);
+  lucide.createIcons();
+  
+  // Trigger entry animation
+  setTimeout(() => notif.classList.add('show'), 10);
+
+  setTimeout(() => {
+    notif.classList.remove('show');
+    setTimeout(() => notif.remove(), 500);
+  }, 3000);
+};
+
+const createNotificationContainer = () => {
+  const container = document.createElement('div');
+  container.id = 'notification-container';
+  container.className = 'notification-container';
+  document.body.appendChild(container);
+  return container;
+};
+
 window.openBugModal = () => {
   const bugModal = document.getElementById('bug-modal-overlay');
   const bugForm = document.getElementById('bug-form');
@@ -1866,7 +2117,11 @@ window.toggleBugStatus = async (id) => {
   if (bug) {
     const newStatus = bug.status === 'Solved' ? 'Open' : 'Solved';
     await fetch(`${API_URL}/bugs/${id}/status?status=${newStatus}`, { method: 'PATCH' });
-    await fetchBugs(true); 
+    
+    // Optimistic update
+    bugs = bugs.map(b => b.id === id ? { ...b, status: newStatus } : b);
+    fetchBugs(true); // Background
+    
     switchView('bugs');
   }
 };
@@ -1874,7 +2129,11 @@ window.toggleBugStatus = async (id) => {
 window.deleteBug = async (id) => {
   if (confirm('Are you sure?')) {
     await fetch(`${API_URL}/bugs/${id}`, { method: 'DELETE' });
-    await fetchBugs(true);
+    
+    // Optimistic update
+    bugs = bugs.filter(b => b.id !== id);
+    fetchBugs(true); // Background
+    
     switchView('bugs');
   }
 };
@@ -1901,7 +2160,10 @@ window.deleteCustomer = async (id) => {
     try {
       const res = await fetch(`${API_URL}/customers/${id}`, { method: 'DELETE' });
       if (res.ok) {
-        await fetchCustomers(true);
+        // Optimistic update
+        customers = customers.filter(c => String(c.id) !== String(id));
+        fetchCustomers(true); // Background
+        
         switchView(currentView);
       } else {
         alert('Failed to delete customer');
@@ -2022,7 +2284,7 @@ window.renderReportCustomerMatches = (matches) => {
     return;
   }
 
-  container.innerHTML = matches.slice(0, 8).map(customer => `
+  container.innerHTML = matches.slice(0, 5).map(customer => `
     <button type="button" class="report-customer-option" onclick="window.selectReportCustomer(${customer.id})">
       <div class="customer-avatar">${escapeHTML((customer.name || '?')[0])}</div>
       <div>
@@ -2356,7 +2618,12 @@ document.getElementById('report-form').onsubmit = async (e) => {
     const response = await fetch(`${API_URL}/reports/`, { method: 'POST', body: payload });
     if (!response.ok) throw new Error(await response.text());
 
-    await fetchReports(true);
+    const newReport = await response.json();
+    reports = [newReport, ...reports];
+    
+    // Background refresh
+    fetchReports(true);
+    
     document.getElementById('report-modal-overlay').style.display = 'none';
     switchView('reports');
   } catch (err) {
@@ -2450,7 +2717,12 @@ document.getElementById('bug-form').onsubmit = async (e) => {
       body: JSON.stringify(payload)
     });
     if (res.ok) {
-      await fetchBugs(true);
+      const newBug = await res.json();
+      bugs = [newBug, ...bugs];
+      
+      // Background refresh
+      fetchBugs(true);
+      
       document.getElementById('bug-modal-overlay').style.display = 'none';
       switchView('bugs');
     }
@@ -2472,6 +2744,7 @@ customerForm.onsubmit = async (e) => {
   };
 
   try {
+    let response;
     if (editingId) {
       const cust = customers.find(c => String(c.id) === String(editingId));
       const payload = { 
@@ -2480,13 +2753,11 @@ customerForm.onsubmit = async (e) => {
         anydesks: cust.anydesks || []
       };
       
-      const res = await fetch(`${API_URL}/customers/${editingId}`, {
+      response = await fetch(`${API_URL}/customers/${editingId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (!res.ok) throw new Error('Update failed');
-      delete customerForm.dataset.editingId;
     } else {
       const payload = { 
         ...customerData, 
@@ -2497,15 +2768,26 @@ customerForm.onsubmit = async (e) => {
         anydesks: []
       };
       
-      const res = await fetch(`${API_URL}/customers/`, {
+      response = await fetch(`${API_URL}/customers/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (!res.ok) throw new Error('Create failed');
+    }
+
+    if (!response.ok) throw new Error('Save failed');
+    
+    const savedCustomer = await response.json();
+    if (editingId) {
+      customers = customers.map(c => String(c.id) === String(editingId) ? savedCustomer : c);
+      delete customerForm.dataset.editingId;
+    } else {
+      customers = [savedCustomer, ...customers];
     }
     
-    await fetchCustomers(true);
+    // Background refresh without blocking the UI
+    fetchCustomers(true);
+    
     modal.style.display = 'none';
     customerForm.reset();
     document.querySelector('#customer-modal h2').innerText = 'Add New Customer';
@@ -2626,7 +2908,12 @@ document.getElementById('advanced-form').onsubmit = async (e) => {
       body: JSON.stringify(payload)
     });
     if (res.ok) {
-      await fetchCustomers(true);
+      const updatedCustomer = await res.json();
+      customers = customers.map(c => String(c.id) === String(id) ? updatedCustomer : c);
+      
+      // Background refresh
+      fetchCustomers(true);
+      
       document.getElementById('advanced-modal-overlay').style.display = 'none';
       switchView(currentView);
     }
@@ -2787,7 +3074,7 @@ window.handleDataEntryCustomerSearch = () => {
       const matches = response.ok ? await response.json() : customers.filter(c => customerMatchesQuery(c, query));
       
       const container = document.getElementById('de-customer-matches');
-      container.innerHTML = matches.map(customer => `
+      container.innerHTML = matches.slice(0, 5).map(customer => `
         <button type="button" class="report-customer-option" onclick="window.selectDataEntryCustomer(${customer.id})">
           <div class="customer-avatar">${escapeHTML((customer.name || '?')[0])}</div>
           <div>
@@ -3206,9 +3493,18 @@ setInterval(async () => {
 }, 60000);
 
 // Start App
-await loadQueries();
-await fetchDataEntries();
-switchView('dashboard');
+(async () => {
+  // 1. Initial Render (Instant)
+  switchView('dashboard');
+  
+  // 2. Background Load & Refresh
+  try {
+    await loadQueries();
+    prefetchAll(); 
+  } catch (err) {
+    console.error("Startup background load error:", err);
+  }
+})();
 
 // Attach Data Entry listeners after view switch if needed, 
 // but better to do it in switchView or here if they exist globally

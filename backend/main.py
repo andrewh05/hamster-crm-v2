@@ -1,7 +1,6 @@
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Response, Request
-from sqlalchemy.orm import Session
-from sqlalchemy.orm import joinedload
 from sqlalchemy import String, cast, inspect, text, or_
+from sqlalchemy.orm import Session, joinedload, defer
 from typing import List, Optional
 from backend import models, schemas
 from backend.database import engine, get_db
@@ -146,6 +145,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+from fastapi.middleware.gzip import GZipMiddleware
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # --- Auth Endpoints ---
 
@@ -315,7 +317,10 @@ def delete_bug(bug_id: int, db: Session = Depends(get_db)):
 def get_reports(status: Optional[str] = None, db: Session = Depends(get_db)):
     query = (
         db.query(models.Report)
-        .options(joinedload(models.Report.customer), joinedload(models.Report.images))
+        .options(
+            joinedload(models.Report.customer),
+            joinedload(models.Report.images).defer(models.ReportImage.data)
+        )
         .filter(
             models.Report.customer_id.isnot(None),
             models.Report.title.isnot(None),

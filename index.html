@@ -303,9 +303,9 @@
             <div style="position: relative">
               <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
               <input type="text" id="report-customer-search" placeholder="Search customer by any field" style="padding-left: 40px" autocomplete="off" required>
+              <div id="report-customer-matches" class="report-customer-matches"></div>
             </div>
-            <div id="report-selected-customer"></div>
-            <div id="report-customer-matches" class="report-customer-matches"></div>
+            <div id="report-selected-customer" style="margin-top: 0.5rem"></div>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr 160px; gap: 1rem">
@@ -515,8 +515,8 @@
             <div style="position: relative">
               <i data-lucide="search" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
               <input type="text" id="de-customer-search" placeholder="Search for a customer..." style="padding-left: 3rem">
+              <div id="de-customer-matches" class="report-customer-matches"></div>
             </div>
-            <div id="de-customer-matches" class="report-customer-matches" style="margin-top: 0.5rem"></div>
             <div id="de-selected-customer" style="margin-top: 0.5rem"></div>
             <input type="hidden" id="de-customer-name">
           </div>
