@@ -14,7 +14,7 @@ let tutorials = [];
 let dataEntries = [];
 let instructions = [];
 let resourceCodes = [];
-let currentUser = null;
+let currentUser = JSON.parse(localStorage.getItem('crm_user') || 'null');
 window.tutorialSearchQuery = '';
 window.tutorialTypeFilter = 'All';
 let reportCustomerSearchTimer;
@@ -2094,12 +2094,42 @@ const showNotification = (message, type = 'info') => {
   }, 3000);
 };
 
-const createNotificationContainer = () => {
-  const container = document.createElement('div');
-  container.id = 'notification-container';
-  container.className = 'notification-container';
-  document.body.appendChild(container);
-  return container;
+const showConfirm = (message) => {
+  return new Promise((resolve) => {
+    const overlay = document.getElementById('confirm-modal-overlay');
+    const messageEl = document.getElementById('confirm-modal-message');
+    const okBtn = document.getElementById('confirm-ok-btn');
+    const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+    if (!overlay || !messageEl || !okBtn || !cancelBtn) {
+      resolve(confirm(message));
+      return;
+    }
+
+    messageEl.innerText = message;
+    overlay.style.display = 'flex';
+    lucide.createIcons();
+
+    const handleOk = () => {
+      overlay.style.display = 'none';
+      cleanup();
+      resolve(true);
+    };
+
+    const handleCancel = () => {
+      overlay.style.display = 'none';
+      cleanup();
+      resolve(false);
+    };
+
+    const cleanup = () => {
+      okBtn.removeEventListener('click', handleOk);
+      cancelBtn.removeEventListener('click', handleCancel);
+    };
+
+    okBtn.onclick = handleOk;
+    cancelBtn.onclick = handleCancel;
+  });
 };
 
 window.openBugModal = () => {
@@ -2245,9 +2275,10 @@ document.getElementById('instruction-form').onsubmit = async (e) => {
     await fetchInstructions(true);
     document.getElementById('instruction-modal-overlay').style.display = 'none';
     switchView('instructions');
+    showNotification('Instruction saved!', 'success');
   } catch (err) {
     console.error('Save Instruction Error:', err);
-    alert('Could not save instruction.');
+    showNotification('Could not save instruction.', 'error');
   } finally {
     submitButton.disabled = false;
     submitButton.innerText = 'Save Instruction';
@@ -2926,8 +2957,72 @@ document.getElementById('close-adv-modal').onclick = () => {
   document.getElementById('advanced-modal-overlay').style.display = 'none';
 };
 
-// Set default user for auto-login
-currentUser = { username: 'andrew', full_name: 'Andrew Pos' };
+// Authentication Handlers
+document.getElementById('login-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const username = document.getElementById('login-user').value.trim();
+  const password = document.getElementById('login-pass').value;
+  const errorEl = document.getElementById('login-error');
+  const btn = e.target.querySelector('button');
+  
+  try {
+    btn.disabled = true;
+    btn.innerText = 'Signing in...';
+    
+    const response = await fetch(`${API_URL}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    
+    const data = await response.json();
+    if (response.ok) {
+      currentUser = data.user;
+      localStorage.setItem('crm_user', JSON.stringify(currentUser));
+      
+      // Show loading transition
+      const loadingScreen = document.getElementById('loading-screen');
+      loadingScreen.style.display = 'flex';
+      loadingScreen.querySelector('.loader-text').innerText = `Welcome back, ${currentUser.full_name}!`;
+      
+      setTimeout(async () => {
+        document.getElementById('login-screen').style.display = 'none';
+        updateUserProfile();
+        switchView('dashboard');
+        await prefetchAll();
+        loadingScreen.style.opacity = '0';
+        setTimeout(() => {
+          loadingScreen.style.display = 'none';
+          loadingScreen.style.opacity = '1';
+        }, 500);
+      }, 1500);
+    } else {
+      errorEl.innerText = data.detail || 'Invalid username or password';
+      errorEl.style.display = 'block';
+    }
+  } catch (err) {
+    errorEl.innerText = 'Network error. Please check your connection.';
+    errorEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.innerText = 'Sign In to Dashboard';
+  }
+};
+
+window.logout = () => {
+  localStorage.removeItem('crm_user');
+  location.reload();
+};
+
+const updateUserProfile = () => {
+  if (currentUser) {
+    const nameEl = document.getElementById('user-display-name');
+    if (nameEl) nameEl.innerText = currentUser.full_name;
+    const avatar = document.querySelector('.user-profile .avatar');
+    if (avatar) avatar.innerText = currentUser.full_name[0];
+    lucide.createIcons();
+  }
+};
 
 // Tutorial Handlers
 window.openTutorialModal = (id = '') => {
@@ -3494,15 +3589,32 @@ setInterval(async () => {
 
 // Start App
 (async () => {
-  // 1. Initial Render (Instant)
-  switchView('dashboard');
+  const loadingScreen = document.getElementById('loading-screen');
+  loadingScreen.style.display = 'flex';
   
-  // 2. Background Load & Refresh
-  try {
-    await loadQueries();
-    prefetchAll(); 
-  } catch (err) {
-    console.error("Startup background load error:", err);
+  if (!currentUser) {
+    setTimeout(() => {
+      loadingScreen.style.display = 'none';
+      document.getElementById('login-screen').style.display = 'flex';
+    }, 1200);
+  } else {
+    updateUserProfile();
+    switchView('dashboard');
+    
+    try {
+      await loadQueries();
+      await prefetchAll(); 
+      setTimeout(() => {
+        loadingScreen.style.opacity = '0';
+        setTimeout(() => {
+          loadingScreen.style.display = 'none';
+          loadingScreen.style.opacity = '1';
+        }, 500);
+      }, 800);
+    } catch (err) {
+      console.error("Startup background load error:", err);
+      loadingScreen.style.display = 'none';
+    }
   }
 })();
 
