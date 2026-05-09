@@ -697,6 +697,7 @@ const updateDataEntryGrid = () => {
           </div>
           <div style="display: flex; gap: 0.6rem; justify-content: flex-end" onclick="event.stopPropagation()">
             ${de.status !== 'Finished' ? `<button class="btn-primary" style="padding: 0 1.25rem; height: 42px; font-size: 0.85rem; font-weight: 700" onclick="window.openDataEntryFinishModal(${de.id})">Finish</button>` : ''}
+            ${de.status === 'Finished' ? `<button class="btn-primary" style="padding: 0 1.25rem; height: 42px; font-size: 0.85rem; font-weight: 700; background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); box-shadow: none;" onclick="window.returnDataEntry(${de.id})"><i data-lucide="rotate-ccw" style="width: 15px"></i> Return</button>` : ''}
             <button class="action-plus-btn" style="background: rgba(255, 255, 255, 0.03); color: var(--text-muted); border: 1px solid var(--glass-border); width: 42px; height: 42px; border-radius: 12px" onclick="window.deleteDataEntry(${de.id})"><i data-lucide="trash-2" style="width: 18px"></i></button>
           </div>
         </article>
@@ -1206,6 +1207,61 @@ const updateTutorialGrid = () => {
 
 // Views
 const views = {
+  chat: () => `
+    <header>
+      <div style="display: flex; align-items: center; gap: 1.5rem">
+        <h1 style="font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, #fff 0%, var(--primary) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent">Communication Hub</h1>
+        <div style="background: rgba(16, 185, 129, 0.1); color: var(--primary); padding: 0.35rem 0.75rem; border-radius: 99px; font-size: 0.8rem; font-weight: 700; border: 1px solid rgba(16, 185, 129, 0.2)">
+          Real-time Connection
+        </div>
+      </div>
+    </header>
+    <div style="display: grid; grid-template-columns: 280px 1fr; gap: 1.5rem; height: calc(100vh - 250px)">
+      <!-- Sidebar with User List -->
+      <div class="section-card" style="display: flex; flex-direction: column; padding: 1.5rem">
+        <h3 style="margin-bottom: 1.5rem; font-size: 1.1rem; display: flex; align-items: center; gap: 0.75rem">
+          <i data-lucide="users" style="width: 20px"></i> Agents
+        </h3>
+        <div id="chat-user-list" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem">
+          <div class="chat-user-item active" data-user-id="null">
+            <div class="user-avatar" style="background: var(--primary)">T</div>
+            <div style="flex: 1">
+              <div style="font-weight: 700; font-size: 0.9rem">Team Global Chat</div>
+              <div style="font-size: 0.75rem; color: #10b981">Everyone</div>
+            </div>
+          </div>
+          <!-- Users will be injected here -->
+        </div>
+      </div>
+
+      <!-- Chat Area -->
+      <div class="section-card" style="display: flex; flex-direction: column; padding: 0; overflow: hidden">
+        <div class="chat-header" style="background: rgba(255, 255, 255, 0.02)">
+          <div style="display: flex; align-items: center; gap: 0.75rem">
+            <div class="chat-header-icon" id="active-chat-icon"><i data-lucide="message-square"></i></div>
+            <div>
+              <div style="font-weight: 700; font-size: 0.9rem" id="active-chat-name">Team Global Chat</div>
+              <div style="font-size: 0.7rem; color: #10b981; display: flex; align-items: center; gap: 0.25rem">
+                <span style="width: 6px; height: 6px; background: #10b981; border-radius: 50%"></span> Active Session
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="full-chat-messages" class="chat-messages" style="flex: 1; padding: 2rem">
+          <!-- Full messages list -->
+        </div>
+        <div style="padding: 1.5rem 2rem; background: rgba(255, 255, 255, 0.02); border-top: 1px solid var(--glass-border)">
+          <form id="full-chat-form" style="display: flex; gap: 1rem">
+            <input type="text" id="full-chat-input" placeholder="Type your message..." style="flex: 1; height: 52px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); border-radius: 14px; padding: 0 1.5rem; color: #fff; font-size: 1rem" autocomplete="off">
+            <button type="submit" class="btn-primary" style="height: 52px; padding: 0 2rem; border-radius: 14px">
+              <i data-lucide="send"></i>
+              Send
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  `,
   dashboard: () => {
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -2046,6 +2102,42 @@ const attachViewEventListeners = (viewName) => {
     'instruction-search': (e) => { window.instructionSearchQuery = e.target.value; viewContainer.innerHTML = views.instructions(); lucide.createIcons(); document.getElementById('instruction-search').focus(); },
     'rc-search': (e) => { window.resourceCodeSearchQuery = e.target.value; switchView('resource-codes'); const el = document.getElementById('rc-search'); if (el) { el.focus(); el.setSelectionRange(e.target.value.length, e.target.value.length); } }
   };
+
+  if (viewName === 'chat') {
+    const fullForm = document.getElementById('full-chat-form');
+    const fullInput = document.getElementById('full-chat-input');
+    if (fullForm && fullInput) {
+      fullForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const message = fullInput.value.trim();
+        if (!message) return;
+        try {
+          const payload = {
+            sender_id: currentUser ? currentUser.id : null,
+            sender_name: getCurrentAgent(),
+            message: message,
+            receiver_id: window.activeReceiverId
+          };
+          const response = await fetch(`${API_URL}/chat/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (response.ok) {
+            fullInput.value = '';
+            const data = await response.json();
+            if (!chatMessagesList.find(m => m.id === data.id)) {
+              appendChatMessage(data);
+            }
+          }
+        } catch (err) { console.error("Full Chat Send Error:", err); }
+      };
+      
+      // Initialize User List in Sidebar
+      fetchAgents().then(() => renderChatUserList());
+      fetchChatHistory();
+    }
+  }
 
   Object.entries(searchInputs).forEach(([id, handler]) => {
     const el = document.getElementById(id);
@@ -3649,6 +3741,310 @@ setInterval(async () => {
   }
 }, 60000);
 
+// --- Chat System ---
+let chatSocket = null;
+let chatMessagesList = [];
+let isChatOpen = false;
+window.activeReceiverId = null; // null means team chat
+window.agents = [];
+window.unreadMessages = {}; // { userId or 'global': count }
+
+window.initChat = async () => {
+  const chatToggle = document.getElementById('chat-toggle');
+  const chatClose = document.getElementById('chat-close');
+  const chatWindow = document.getElementById('chat-window');
+  const chatForm = document.getElementById('chat-form');
+  const chatInput = document.getElementById('chat-input');
+  
+  if (!chatToggle || !chatWindow) return;
+
+  chatToggle.onclick = () => {
+    isChatOpen = !isChatOpen;
+    chatWindow.style.display = isChatOpen ? 'flex' : 'none';
+    if (isChatOpen) {
+      document.getElementById('chat-badge').style.display = 'none';
+      chatInput.focus();
+      scrollToBottom('chat-messages');
+    }
+  };
+
+  chatClose.onclick = () => {
+    isChatOpen = false;
+    chatWindow.style.display = 'none';
+  };
+
+  chatForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const message = chatInput.value.trim();
+    if (!message) return;
+
+    try {
+      const response = await fetch(`${API_URL}/chat/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sender_id: currentUser ? currentUser.id : null,
+          sender_name: getCurrentAgent(),
+          message: message,
+          receiver_id: window.activeReceiverId
+        })
+      });
+      if (response.ok) {
+        chatInput.value = '';
+        const data = await response.json();
+        if (!chatMessagesList.find(m => m.id === data.id)) {
+          appendChatMessage(data);
+        }
+      }
+    } catch (err) {
+      console.error("Send Chat Error:", err);
+    }
+  };
+
+  await fetchAgents();
+  connectWebSocket();
+  fetchChatHistory();
+  requestNotificationPermission();
+};
+
+const requestNotificationPermission = () => {
+  if ("Notification" in window) {
+    Notification.requestPermission();
+  }
+};
+
+const triggerSystemNotification = (data) => {
+  if ("Notification" in window && Notification.permission === "granted") {
+    const title = data.receiver_id === null ? `Team Chat: ${data.sender_name}` : `Message from ${data.sender_name}`;
+    const options = {
+      body: data.message,
+      icon: '/favicon.ico', // Update if you have a specific icon
+      tag: 'chat-notification',
+      renotify: true
+    };
+    new Notification(title, options);
+  }
+};
+
+const fetchAgents = async () => {
+  try {
+    const res = await fetch(`${API_URL}/users/`);
+    if (res.ok) {
+      window.agents = await res.json();
+    }
+  } catch (err) {
+    console.error("Fetch Agents Error:", err);
+  }
+};
+
+window.renderChatUserList = () => {
+  const list = document.getElementById('chat-user-list');
+  if (!list) return;
+
+  let html = `
+    <div class="chat-user-item ${window.activeReceiverId === null ? 'active' : ''}" onclick="window.selectChatUser(null, 'Team Global Chat')">
+      <div class="user-avatar" style="background: var(--primary)">T</div>
+      <div style="flex: 1">
+        <div style="font-weight: 700; font-size: 0.9rem">Team Global Chat</div>
+        <div style="font-size: 0.75rem; color: #10b981">Everyone</div>
+      </div>
+    </div>
+  `;
+
+  window.agents.forEach(agent => {
+    if (currentUser && agent.id === currentUser.id) return;
+    const unread = window.unreadMessages[agent.id] || 0;
+    html += `
+      <div class="chat-user-item ${window.activeReceiverId === agent.id ? 'active' : ''}" onclick="window.selectChatUser(${agent.id}, '${agent.full_name}')">
+        <div class="user-avatar">${agent.full_name[0]}</div>
+        <div style="flex: 1">
+          <div style="font-weight: 700; font-size: 0.9rem">${agent.full_name}</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted)">Agent</div>
+        </div>
+        ${unread > 0 ? `<div class="chat-unread-badge">${unread}</div>` : ''}
+      </div>
+    `;
+  });
+
+  list.innerHTML = html;
+  lucide.createIcons();
+};
+
+window.selectChatUser = (userId, name) => {
+  window.activeReceiverId = userId;
+  // Clear unread for this user
+  const key = userId === null ? 'global' : userId;
+  window.unreadMessages[key] = 0;
+
+  const nameEl = document.getElementById('active-chat-name');
+  const iconEl = document.getElementById('active-chat-icon');
+  if (nameEl) nameEl.innerText = name;
+  if (iconEl) iconEl.innerHTML = userId === null ? '<i data-lucide="message-square"></i>' : '<i data-lucide="user"></i>';
+  lucide.createIcons();
+  
+  window.renderChatUserList();
+  fetchChatHistory();
+};
+
+const connectWebSocket = () => {
+  const wsUrl = `${API_URL.replace('http', 'ws')}/ws/chat`;
+  console.log("Attempting WebSocket connection to:", wsUrl);
+  
+  if (chatSocket) {
+    chatSocket.close();
+  }
+
+  chatSocket = new WebSocket(wsUrl);
+  let heartbeatInterval = null;
+
+  chatSocket.onopen = () => {
+    console.log("%c WebSocket Connected ", "background: #10b981; color: white; font-weight: bold");
+    // Keep-alive heartbeat for Cloudflare/NAS
+    heartbeatInterval = setInterval(() => {
+      if (chatSocket.readyState === WebSocket.OPEN) {
+        chatSocket.send("ping");
+      }
+    }, 30000);
+  };
+
+  chatSocket.onclose = (event) => {
+    console.warn("WebSocket Disconnected:", event.reason, "Reconnecting in 3s...");
+    if (heartbeatInterval) clearInterval(heartbeatInterval);
+    setTimeout(connectWebSocket, 3000);
+  };
+
+  chatSocket.onerror = (err) => {
+    console.error("WebSocket Error:", err);
+  };
+
+  chatSocket.onmessage = (event) => {
+    if (event.data === "pong") return; // Ignore heartbeat response
+    
+    const data = JSON.parse(event.data);
+    console.log("Received Chat Message:", data);
+    if (!currentUser) return;
+    
+    // Check if we already added this via optimistic update (compare by ID)
+    if (chatMessagesList.find(m => String(m.id) === String(data.id))) {
+      console.log("Ignoring duplicate message (already in list)");
+      return;
+    }
+    
+    // Check if this message belongs to the current open chat
+    const isRelevant = (window.activeReceiverId === null && data.receiver_id === null) || 
+                      (window.activeReceiverId !== null && 
+                        ((String(data.sender_id) === String(currentUser.id) && String(data.receiver_id) === String(window.activeReceiverId)) || 
+                         (String(data.sender_id) === String(window.activeReceiverId) && String(data.receiver_id) === String(currentUser.id))));
+    
+    if (isRelevant) {
+      console.log("Message is relevant to current view, appending...");
+      appendChatMessage(data);
+    } else {
+      console.log("Message is for a different chat, adding to history and updating badges");
+      chatMessagesList.push(data);
+      // Increment unread count for sidebar
+      const key = data.receiver_id === null ? 'global' : data.sender_id;
+      if (String(data.sender_id) !== String(currentUser.id)) {
+        window.unreadMessages[key] = (window.unreadMessages[key] || 0) + 1;
+        if (currentView === 'chat') renderChatUserList();
+      }
+    }
+
+    // Notifications logic
+    const isFromMe = String(data.sender_id) === String(currentUser.id);
+    const isDirectMessage = String(data.receiver_id) === String(currentUser.id);
+    const isGlobalMessage = data.receiver_id === null;
+
+    if (!isFromMe && (isDirectMessage || isGlobalMessage)) {
+      // 1. In-app Badge
+      if (!isChatOpen || !isRelevant) {
+        const badge = document.getElementById('chat-badge');
+        if (badge) {
+          badge.style.display = 'flex';
+          const count = parseInt(badge.innerText || '0') + 1;
+          badge.innerText = count;
+        }
+      }
+
+      // 2. System Browser Notification
+      if (document.hidden || !isChatOpen || !isRelevant) {
+        triggerSystemNotification(data);
+      }
+    }
+  };
+};
+
+const fetchChatHistory = async () => {
+  try {
+    let url = `${API_URL}/chat/`;
+    const params = new URLSearchParams();
+    if (window.activeReceiverId !== null) {
+      params.append('sender_id', currentUser.id);
+      params.append('receiver_id', window.activeReceiverId);
+    }
+    if (params.toString()) url += `?${params.toString()}`;
+
+    const response = await fetch(url);
+    if (response.ok) {
+      chatMessagesList = await response.json();
+      renderChatMessages();
+    }
+  } catch (err) {
+    console.error("Fetch Chat History Error:", err);
+  }
+};
+
+const renderChatMessages = () => {
+  const container = document.getElementById('chat-messages');
+  const fullContainer = document.getElementById('full-chat-messages');
+  const html = chatMessagesList.map(msg => formatMessageHtml(msg)).join('');
+  
+  if (container) {
+    container.innerHTML = html;
+    scrollToBottom('chat-messages');
+  }
+  if (fullContainer) {
+    fullContainer.innerHTML = html;
+    scrollToBottom('full-chat-messages');
+  }
+};
+
+const appendChatMessage = (msg) => {
+  chatMessagesList.push(msg);
+  const container = document.getElementById('chat-messages');
+  const fullContainer = document.getElementById('full-chat-messages');
+  const html = formatMessageHtml(msg);
+  
+  if (container) {
+    container.insertAdjacentHTML('beforeend', html);
+    scrollToBottom('chat-messages');
+  }
+  if (fullContainer) {
+    fullContainer.insertAdjacentHTML('beforeend', html);
+    scrollToBottom('full-chat-messages');
+  }
+};
+
+const formatMessageHtml = (msg) => {
+  const isMe = msg.sender_name === getCurrentAgent();
+  return `
+    <div class="message-bubble ${isMe ? 'message-sent' : 'message-received'}">
+      <div class="message-info">
+        <span style="font-weight: 700">${escapeHTML(msg.sender_name)}</span>
+        <span>${new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+      </div>
+      <div class="message-text">${escapeHTML(msg.message)}</div>
+    </div>
+  `;
+};
+
+const scrollToBottom = (id) => {
+  const container = document.getElementById(id);
+  if (container) {
+    container.scrollTop = container.scrollHeight;
+  }
+};
+
 // Start App
 (async () => {
   const loadingScreen = document.getElementById('loading-screen');
@@ -3662,6 +4058,7 @@ setInterval(async () => {
   } else {
     updateUserProfile();
     switchView('dashboard');
+    window.initChat(); // Initialize Chat
     
     try {
       await loadQueries();

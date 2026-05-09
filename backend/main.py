@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Response, Request
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Response, Request, WebSocket, WebSocketDisconnect
 from sqlalchemy import String, cast, inspect, text, or_
 from sqlalchemy.orm import Session, joinedload, defer
 from typing import List, Optional
@@ -23,9 +23,11 @@ def init_db():
     ensure_report_schema()
     ensure_links_accounts_schema()
     ensure_data_entry_schema()
+    ensure_chat_schema()
     migrate_data_entry_files()
     ensure_instructions_schema()
     ensure_resource_codes_schema()
+    ensure_chat_schema()
 
 # Create default user if none exists
 def create_default_user():
@@ -135,6 +137,23 @@ def ensure_instructions_schema():
                 connection.execute(text(statement))
 
 
+def ensure_chat_schema():
+    inspector = inspect(engine)
+    if "chat_messages" not in inspector.get_table_names():
+        models.ChatMessage.__table__.create(bind=engine, checkfirst=True)
+        return
+
+    existing_columns = {column["name"] for column in inspector.get_columns("chat_messages")}
+    column_statements = {
+        "sender_id": "ALTER TABLE chat_messages ADD COLUMN sender_id INTEGER NULL",
+        "receiver_id": "ALTER TABLE chat_messages ADD COLUMN receiver_id INTEGER NULL",
+    }
+
+    with engine.begin() as connection:
+        for column_name, statement in column_statements.items():
+            if column_name not in existing_columns:
+                connection.execute(text(statement))
+
 app = FastAPI(title="Hamster CRM API", version="1.0.0")
 
 # Enable CORS for Flutter web and other origins
@@ -149,6 +168,10 @@ app.add_middleware(
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+@app.get("/users/", response_model=List[schemas.UserResponse])
+def get_users(db: Session = Depends(get_db)):
+    return db.query(models.User).all()
+
 # --- Auth Endpoints ---
 
 @app.post("/login")
@@ -156,7 +179,7 @@ def login(login_data: dict, db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.username == login_data.get("username")).first()
     if not user or user.password != login_data.get("password"):
         raise HTTPException(status_code=401, detail="Invalid credentials")
-    return {"status": "success", "user": {"username": user.username, "full_name": user.full_name}}
+    return {"status": "success", "user": {"id": user.id, "username": user.username, "full_name": user.full_name}}
 
 # --- Customer Endpoints ---
 
@@ -827,13 +850,17 @@ def migrate_data_entry_files():
 
 if __name__ == "__main__":
     import uvicorn
-    # Initialize database only once in the main process before spawning workers
-    init_db()
-    ensure_data_entry_schema()
-    migrate_data_entry_files()
+    try:
+        # Initialize database only once in the main process before spawning workers
+        init_db()
+        ensure_data_entry_schema()
+        migrate_data_entry_files()
+    except Exception as e:
+        print(f"DATABASE INITIALIZATION FAILED: {e}")
+        print("Continuing server startup, but database features may be unavailable.")
     
-    # Optimized for performance: 4 workers, keep-alive, and string-based app loading
-    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, workers=4, loop="auto", http="auto")
+    # Use 1 worker to ensure all WebSocket connections share the same ConnectionManager
+    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, workers=1, loop="auto", http="auto")
 
 # --- Instruction Endpoints ---
 
@@ -902,3 +929,84 @@ def delete_resource_code(item_id: int, db: Session = Depends(get_db)):
     db.delete(db_item)
     db.commit()
     return {"message": "Resource code deleted"}
+
+# --- Chat Endpoints ---
+
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: List[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        self.active_connections.remove(websocket)
+
+    async def broadcast(self, message: dict):
+        for connection in self.active_connections:
+            try:
+                await connection.send_json(message)
+            except Exception:
+                pass
+
+manager = ConnectionManager()
+
+@app.get("/chat/", response_model=List[schemas.ChatMessage])
+def get_chat_messages(
+    sender_id: Optional[int] = None, 
+    receiver_id: Optional[int] = None, 
+    customer_id: Optional[int] = None, 
+    db: Session = Depends(get_db)
+):
+    query = db.query(models.ChatMessage)
+    if customer_id:
+        query = query.filter(models.ChatMessage.customer_id == customer_id)
+    
+    if receiver_id is not None:
+        # Private chat between two users (bidirectional)
+        if sender_id is not None:
+            query = query.filter(
+                or_(
+                    (models.ChatMessage.sender_id == sender_id) & (models.ChatMessage.receiver_id == receiver_id),
+                    (models.ChatMessage.sender_id == receiver_id) & (models.ChatMessage.receiver_id == sender_id)
+                )
+            )
+        else:
+            # Only receiver_id provided? Show all messages sent to that user? 
+            # Usually we need both for a conversation history.
+            query = query.filter(models.ChatMessage.receiver_id == receiver_id)
+    elif sender_id is not None:
+        # Show all messages from this sender (could be global or to anyone)
+        query = query.filter(models.ChatMessage.sender_id == sender_id)
+    else:
+        # Global chat (receiver_id is null)
+        query = query.filter(models.ChatMessage.receiver_id == None)
+
+    return query.order_by(models.ChatMessage.created_at.asc()).limit(100).all()
+
+@app.post("/chat/", response_model=schemas.ChatMessage)
+async def create_chat_message(message: schemas.ChatMessageCreate, db: Session = Depends(get_db)):
+    db_message = models.ChatMessage(**message.dict())
+    db.add(db_message)
+    db.commit()
+    db.refresh(db_message)
+    
+    # Broadcast to all connected clients
+    msg_data = schemas.ChatMessage.from_orm(db_message).dict()
+    msg_data["created_at"] = msg_data["created_at"].isoformat()
+    await manager.broadcast(msg_data)
+    
+    return db_message
+
+@app.websocket("/ws/chat")
+async def websocket_endpoint(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        while True:
+            # Receive message (could be a ping or actual data)
+            data = await websocket.receive_text()
+            if data == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)

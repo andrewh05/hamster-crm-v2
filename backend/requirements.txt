@@ -6,3 +6,4 @@ cryptography
 pydantic
 python-multipart
 openpyxl
+websockets

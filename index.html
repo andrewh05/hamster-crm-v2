@@ -284,6 +284,12 @@
               </a>
             </li>
             <li class="nav-item">
+              <a href="#" class="nav-link" data-view="chat">
+                <i data-lucide="message-square"></i>
+                <span>Team Chat</span>
+              </a>
+            </li>
+            <li class="nav-item">
               <a href="#" class="nav-link" data-view="settings">
                 <i data-lucide="settings"></i>
                 <span>Settings</span>
@@ -691,6 +697,37 @@
           <button id="confirm-cancel-btn" class="btn-primary" style="flex: 1; background: transparent; border: 1px solid var(--glass-border); box-shadow: none">Cancel</button>
           <button id="confirm-ok-btn" class="btn-primary" style="flex: 1; background: #ef4444; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.2)">Delete</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Chat Widget -->
+    <div id="chat-widget" class="chat-widget">
+      <button id="chat-toggle" class="chat-toggle">
+        <i data-lucide="message-circle"></i>
+        <span class="chat-badge" id="chat-badge" style="display: none"></span>
+      </button>
+      <div id="chat-window" class="chat-window" style="display: none">
+        <div class="chat-header">
+          <div style="display: flex; align-items: center; gap: 0.75rem">
+            <div class="chat-header-icon"><i data-lucide="message-square"></i></div>
+            <div>
+              <div style="font-weight: 700; font-size: 0.9rem">Team Live Chat</div>
+              <div style="font-size: 0.7rem; color: #10b981; display: flex; align-items: center; gap: 0.25rem">
+                <span style="width: 6px; height: 6px; background: #10b981; border-radius: 50%"></span> Online
+              </div>
+            </div>
+          </div>
+          <button id="chat-close" class="chat-close-btn"><i data-lucide="x"></i></button>
+        </div>
+        <div id="chat-messages" class="chat-messages">
+          <!-- Messages will be injected here -->
+        </div>
+        <form id="chat-form" class="chat-input-area">
+          <input type="text" id="chat-input" placeholder="Type a message..." autocomplete="off">
+          <button type="submit" id="chat-send" class="chat-send-btn">
+            <i data-lucide="send"></i>
+          </button>
+        </form>
       </div>
     </div>
 

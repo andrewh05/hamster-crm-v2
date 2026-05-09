@@ -153,3 +153,17 @@ class Instruction(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    sender_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    sender_name = Column(String(255), nullable=False)
+    receiver_id = Column(Integer, ForeignKey("users.id"), nullable=True) # Null for group chat
+    message = Column(Text, nullable=False)
+    customer_id = Column(BigInteger, ForeignKey("customers.id", ondelete="CASCADE"), nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    sender = relationship("User", foreign_keys=[sender_id])
+    receiver = relationship("User", foreign_keys=[receiver_id])
+    customer = relationship("Customer")

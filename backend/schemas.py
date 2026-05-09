@@ -183,3 +183,29 @@ class ResourceCode(ResourceCodeBase):
     class Config:
         from_attributes = True
 
+
+class UserBase(BaseModel):
+    username: str
+    full_name: str
+
+class UserResponse(UserBase):
+    id: int
+    class Config:
+        from_attributes = True
+
+class ChatMessageBase(BaseModel):
+    sender_id: Optional[int] = None
+    sender_name: str
+    receiver_id: Optional[int] = None
+    message: str
+    customer_id: Optional[int] = None
+
+class ChatMessageCreate(ChatMessageBase):
+    pass
+
+class ChatMessage(ChatMessageBase):
+    id: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
