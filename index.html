@@ -212,7 +212,10 @@
   </div>
 
   <div id="app">
-      <aside class="sidebar">
+      <!-- Mobile sidebar overlay -->
+      <div class="sidebar-overlay" id="sidebar-overlay" onclick="window.closeMobileSidebar()"></div>
+
+      <aside class="sidebar" id="sidebar">
         <div class="logo">
           <i data-lucide="shield-check"></i>
           <span>Hamster CRM</span>
@@ -292,6 +295,9 @@
 
       <main class="main-content">
         <header>
+          <button class="hamburger-btn" id="hamburger-btn" onclick="window.toggleMobileSidebar()" aria-label="Open navigation">
+            <i data-lucide="menu"></i>
+          </button>
           <div class="search-bar">
             <!-- Search input could go here -->
           </div>

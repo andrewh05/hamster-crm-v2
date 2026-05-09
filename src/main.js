@@ -60,6 +60,41 @@ const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => 
   "'": '&#039;',
 }[char]));
 
+// ── Mobile Sidebar ─────────────────────────────────────────────────────────
+window.toggleMobileSidebar = () => {
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebar-overlay');
+  if (!sidebar) return;
+  const isOpen = sidebar.classList.contains('mobile-open');
+  if (isOpen) {
+    sidebar.classList.remove('mobile-open');
+    overlay?.classList.remove('active');
+    document.body.style.overflow = '';
+  } else {
+    sidebar.classList.add('mobile-open');
+    overlay?.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+};
+
+window.closeMobileSidebar = () => {
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebar-overlay');
+  if (!sidebar) return;
+  sidebar.classList.remove('mobile-open');
+  overlay?.classList.remove('active');
+  document.body.style.overflow = '';
+};
+
+// Close sidebar when a nav link is clicked on mobile
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('.nav-link');
+  if (link && window.innerWidth <= 768) {
+    window.closeMobileSidebar();
+  }
+});
+// ──────────────────────────────────────────────────────────────────────────
+
 const QUERY_STORAGE_KEY = 'hamster-crm-query-snippets';
 
 const normalizeQuerySnippet = (query) => ({
@@ -1186,7 +1221,7 @@ const views = {
         <p style="color: var(--text-muted)">Here's what's happening with your customers today.</p>
       </div>
       
-      <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 2.5rem">
+      <div class="stats-grid" style="margin-bottom: 2.5rem">
         <div class="stat-card">
           <div class="stat-label">Total Customers</div>
           <div class="stat-value">${customers.length}</div>
@@ -1223,44 +1258,46 @@ const views = {
             </button>
           </div>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Customer Name</th>
-              <th>Email Address</th>
-              <th>Company / Business</th>
-              <th>Primary Location</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${customers.slice(0, 10).map(cust => `
+        <div class="table-scroll-wrapper">
+          <table>
+            <thead>
               <tr>
-                <td>
-                  <div class="customer-info">
-                    <div class="customer-avatar">${cust.name ? cust.name[0] : '?'}</div>
-                    <div style="font-weight: 600">${cust.name}</div>
-                  </div>
-                </td>
-                <td>
-                  <div style="display: flex; align-items: center; gap: 0.5rem">
-                    <div style="font-size: 0.85rem">${cust.email}</div>
-                    <button class="copy-btn" onclick="window.copyToClipboard('${cust.email}', this)">
-                      <i data-lucide="copy" style="width: 14px"></i>
-                    </button>
-                  </div>
-                </td>
-                <td><div style="font-weight: 500">${cust.company || '-'}</div></td>
-                <td><div style="font-size: 0.9rem; color: var(--text-muted)">${cust.location || '-'}</div></td>
-                <td>
-                  <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.4rem 0.8rem; font-size: 0.75rem" onclick="window.switchView('customers')">
-                    Manage
-                  </button>
-                </td>
+                <th>Customer Name</th>
+                <th>Email Address</th>
+                <th>Company / Business</th>
+                <th>Primary Location</th>
+                <th>Actions</th>
               </tr>
-            `).join('')}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              ${customers.slice(0, 10).map(cust => `
+                <tr>
+                  <td>
+                    <div class="customer-info">
+                      <div class="customer-avatar">${cust.name ? cust.name[0] : '?'}</div>
+                      <div style="font-weight: 600">${cust.name}</div>
+                    </div>
+                  </td>
+                  <td>
+                    <div style="display: flex; align-items: center; gap: 0.5rem">
+                      <div style="font-size: 0.85rem">${cust.email}</div>
+                      <button class="copy-btn" onclick="window.copyToClipboard('${cust.email}', this)">
+                        <i data-lucide="copy" style="width: 14px"></i>
+                      </button>
+                    </div>
+                  </td>
+                  <td><div style="font-weight: 500">${cust.company || '-'}</div></td>
+                  <td><div style="font-size: 0.9rem; color: var(--text-muted)">${cust.location || '-'}</div></td>
+                  <td>
+                    <button class="btn-primary" style="background: var(--glass-hover); box-shadow: none; border: 1px solid var(--glass-border); padding: 0.4rem 0.8rem; font-size: 0.75rem" onclick="window.switchView('customers')">
+                      Manage
+                    </button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   `;
@@ -1272,10 +1309,10 @@ const views = {
     <div class="animate-fade-in">
       <div class="section-header">
         <h1>Customers</h1>
-        <div style="display: flex; gap: 1rem; align-items: center;">
-          <div style="position: relative;">
+        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+          <div style="position: relative; flex: 1; min-width: 180px;">
             <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
-            <input type="text" id="customer-search" placeholder="Search customers..." value="${query}" style="padding-left: 40px; width: 300px;">
+            <input type="text" id="customer-search" placeholder="Search customers..." value="${query}" style="padding-left: 40px; width: 100%;">
           </div>
           <button class="btn-primary" id="add-customer-btn">
             <i data-lucide="plus"></i> Add Customer
@@ -1284,19 +1321,21 @@ const views = {
       </div>
       
       <div class="section-card">
-        <table>
-          <thead>
-            <tr>
-              <th>Customer</th>
-              <th>Email</th>
-              <th>Company</th>
-              <th>Location</th>
-              <th>Phone</th>
-              <th style="text-align: right; padding-right: 2rem">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="customer-table-body">${renderCustomerRows(query)}</tbody>
-        </table>
+        <div class="table-scroll-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Email</th>
+                <th>Company</th>
+                <th>Location</th>
+                <th>Phone</th>
+                <th style="text-align: right; padding-right: 2rem">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="customer-table-body">${renderCustomerRows(query)}</tbody>
+          </table>
+        </div>
         <div id="customer-pagination">${renderCustomerPagination()}</div>
       </div>
     </div>
@@ -1342,19 +1381,21 @@ const views = {
       </div>
 
       <div class="section-card">
-        <table>
-          <thead>
-            <tr>
-              <th>Bug Details</th>
-              <th>Agent</th>
-              <th>Severity</th>
-              <th>Status</th>
-              <th>Date Logged</th>
-              <th style="text-align: right">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="bug-table-body">${renderBugRows()}</tbody>
-        </table>
+        <div class="table-scroll-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Bug Details</th>
+                <th>Agent</th>
+                <th>Severity</th>
+                <th>Status</th>
+                <th>Date Logged</th>
+                <th style="text-align: right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="bug-table-body">${renderBugRows()}</tbody>
+          </table>
+        </div>
       </div>
     </div>
     `;
@@ -1378,7 +1419,7 @@ const views = {
         </button>
       </div>
 
-      <div class="stats-grid report-stats" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 2.5rem">
+      <div class="stats-grid report-stats" style="margin-bottom: 2.5rem; grid-template-columns: repeat(4, 1fr)">
         <div class="stat-card">
           <div class="stat-label">Total Reports</div>
           <div class="stat-value">${reports.length}</div>
@@ -1408,9 +1449,9 @@ const views = {
             <p style="color: var(--text-muted); font-size: 0.875rem">Search reports by title, notes, troubleshooting, writer, or customer details.</p>
           </div>
           <div class="table-tools">
-            <div style="position: relative;">
-              <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
-              <input type="text" id="report-search" placeholder="Search reports or customers..." value="${escapeHTML(query)}" style="padding-left: 40px; width: 320px;">
+            <div style="position: relative; flex: 1; min-width: 0;">
+              <i data-lucide="search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted); pointer-events: none;"></i>
+              <input type="text" id="report-search" placeholder="Search reports or customers..." value="${escapeHTML(query)}" style="padding-left: 40px; width: 100%;">
             </div>
             ${renderCustomSelect('report-status-filter', statusFilter, [
               { value: 'All', label: 'All Statuses' },
@@ -1420,20 +1461,22 @@ const views = {
           </div>
         </div>
 
-        <table>
-          <thead>
-            <tr>
-              <th>Report</th>
-              <th>Customer</th>
-              <th>Written By</th>
-              <th>Troubleshooting</th>
-              <th>Status</th>
-              <th>Images</th>
-              <th style="text-align: right">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="report-table-body">${renderReportRows(query)}</tbody>
-        </table>
+        <div class="table-scroll-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Report</th>
+                <th>Customer</th>
+                <th>Written By</th>
+                <th>Troubleshooting</th>
+                <th>Status</th>
+                <th>Images</th>
+                <th style="text-align: right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="report-table-body">${renderReportRows(query)}</tbody>
+          </table>
+        </div>
       </div>
     </div>
     `;
@@ -1524,15 +1567,15 @@ const views = {
   "data-entry": () => {
     return `
     <div class="animate-fade-in">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.5rem">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.5rem; flex-wrap: wrap; gap: 1rem">
         <div>
           <h1 style="font-size: 2.25rem; margin-bottom: 0.5rem; letter-spacing: -0.02em">Data Entry Queue</h1>
           <p style="color: var(--text-muted); font-size: 0.95rem">Efficiently manage and track customer data processing tasks.</p>
         </div>
-        <div style="display: flex; gap: 0.75rem; align-items: center">
+        <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap">
           <div style="position: relative">
             <i data-lucide="search" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); width: 18px; color: var(--text-muted)"></i>
-            <input type="text" id="de-main-search" placeholder="Search tasks..." value="${escapeHTML(window.dataEntrySearchQuery)}" oninput="window.handleDataEntryMainSearch(event)" style="padding-left: 2.75rem; width: 300px; height: 42px; background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 12px; color: #fff; font-size: 0.9rem">
+            <input type="text" id="de-main-search" placeholder="Search tasks..." value="${escapeHTML(window.dataEntrySearchQuery)}" oninput="window.handleDataEntryMainSearch(event)" style="padding-left: 2.75rem; width: min(300px, 100%); height: 42px; background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 12px; color: #fff; font-size: 0.9rem">
           </div>
           <button class="btn-primary" onclick="window.openDataEntryAddModal()" style="padding: 0 1.5rem; height: 42px">
             <i data-lucide="plus-circle"></i> New Assignment
@@ -1540,7 +1583,7 @@ const views = {
         </div>
       </div>
 
-      <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem">
+      <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap">
         <button class="de-category-btn ${window.dataEntryFilter === 'all' ? 'active' : ''}" data-category="all" onclick="window.setDataEntryFilter('all')">All Tasks</button>
         <button class="de-category-btn ${window.dataEntryFilter === 'returned' ? 'active' : ''}" data-category="returned" onclick="window.setDataEntryFilter('returned')">Returned</button>
         <button class="de-category-btn ${window.dataEntryFilter === 'overdue' ? 'active' : ''}" data-category="overdue" onclick="window.setDataEntryFilter('overdue')">Overdue</button>
