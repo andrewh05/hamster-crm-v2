@@ -2157,7 +2157,7 @@ window.toggleBugStatus = async (id) => {
 };
 
 window.deleteBug = async (id) => {
-  if (confirm('Are you sure?')) {
+  if (await showConfirm('Are you sure?')) {
     await fetch(`${API_URL}/bugs/${id}`, { method: 'DELETE' });
     
     // Optimistic update
@@ -2165,6 +2165,7 @@ window.deleteBug = async (id) => {
     fetchBugs(true); // Background
     
     switchView('bugs');
+    showNotification('Bug deleted', 'success');
   }
 };
 
@@ -2186,7 +2187,7 @@ window.toggleActionMenu = (event, id) => {
 };
 
 window.deleteCustomer = async (id) => {
-  if (confirm('Delete customer?')) {
+  if (await showConfirm('Delete customer?')) {
     try {
       const res = await fetch(`${API_URL}/customers/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -2195,11 +2196,13 @@ window.deleteCustomer = async (id) => {
         fetchCustomers(true); // Background
         
         switchView(currentView);
+        showNotification('Customer deleted', 'success');
       } else {
-        alert('Failed to delete customer');
+        showNotification('Failed to delete customer', 'error');
       }
     } catch (err) {
       console.error("Delete Error:", err);
+      showNotification('Failed to delete customer', 'error');
     }
   }
 };
@@ -2235,14 +2238,18 @@ window.copyInstructionContent = (id, element) => {
 };
 
 window.deleteInstruction = async (id) => {
-  if (!confirm('Delete this instruction?')) return;
+  if (!await showConfirm('Delete this instruction?')) return;
   try {
     const res = await fetch(`${API_URL}/instructions/${id}`, { method: 'DELETE' });
     if (res.ok) {
       await fetchInstructions(true);
       switchView('instructions');
+      showNotification('Instruction deleted', 'success');
     }
-  } catch (err) { console.error("Delete Instruction Error:", err); }
+  } catch (err) { 
+    console.error("Delete Instruction Error:", err);
+    showNotification('Failed to delete instruction', 'error');
+  }
 };
 
 document.getElementById('close-instruction-modal').onclick = () => {
@@ -3340,14 +3347,18 @@ window.downloadDataEntryFile = (id, type, byId = false) => {
 };
 
 window.returnDataEntry = async (id) => {
-  if (!confirm('Return this task to the team due to errors?')) return;
+  if (!await showConfirm('Return this task to the team due to errors?')) return;
   try {
     const res = await fetch(`${API_URL}/data-entries/${id}/return`, { method: 'PATCH' });
     if (res.ok) {
       await fetchDataEntries(true);
       switchView('data-entry');
+      showNotification('Task returned to team', 'info');
     }
-  } catch (err) { console.error("Return Data Entry Error:", err); }
+  } catch (err) { 
+    console.error("Return Data Entry Error:", err);
+    showNotification('Failed to return task', 'error');
+  }
 };
 
 window.toggleDataEntryTested = async (id) => {
@@ -3361,14 +3372,18 @@ window.toggleDataEntryTested = async (id) => {
 };
 
 window.deleteDataEntry = async (id) => {
-  if (!confirm('Delete this task?')) return;
+  if (!await showConfirm('Delete this task?')) return;
   try {
     const res = await fetch(`${API_URL}/data-entries/${id}`, { method: 'DELETE' });
     if (res.ok) {
       await fetchDataEntries(true);
       switchView('data-entry');
+      showNotification('Task deleted', 'success');
     }
-  } catch (err) { console.error("Delete Data Entry Error:", err); }
+  } catch (err) { 
+    console.error("Delete Data Entry Error:", err);
+    showNotification('Failed to delete task', 'error');
+  }
 };
 
 document.getElementById('close-de-add-modal').onclick = () => {
@@ -3522,14 +3537,18 @@ document.getElementById('resource-code-form').onsubmit = async (e) => {
 };
 
 window.deleteResourceCode = async (id) => {
-  if (!confirm('Delete this resource code snippet?')) return;
+  if (!await showConfirm('Delete this resource code snippet?')) return;
   try {
     const res = await fetch(`${API_URL}/resource-codes/${id}`, { method: 'DELETE' });
     if (res.ok) {
       await fetchResourceCodes(true);
       switchView('resource-codes');
+      showNotification('Snippet deleted', 'success');
     }
-  } catch (err) { console.error("Delete Resource Code Error:", err); }
+  } catch (err) { 
+    console.error("Delete Resource Code Error:", err);
+    showNotification('Failed to delete snippet', 'error');
+  }
 };
 
 window.handleCustomerFileSelect = (event) => {
